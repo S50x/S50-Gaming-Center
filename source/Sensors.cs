@@ -1,6 +1,7 @@
 // S50 Gaming Center - hardware readings.
 //   GPU  : NVIDIA NVML (nvml.dll from the driver, no admin)
-//   CPU  : load from GetSystemTimes, effective clock from the "Processor Information" counters
+//   CPU  : load from GetSystemTimes; clock of the fastest core from LibreHardwareMonitor. Without it: the average of
+//          all cores from the "Processor Information" counters, which is lower because sleeping cores count too
 //   Temps/fans/CPU power: LibreHardwareMonitorLib.dll in app\lib (needs admin + the PawnIO driver)
 //   RAM, disks, network, ping, top processes: plain Windows APIs
 using System;
@@ -79,6 +80,7 @@ class Sensors
                 {
                     if (hw.CpuTemp.HasValue) c["temp"] = Math.Round(hw.CpuTemp.Value);
                     if (hw.CpuPower.HasValue) c["power"] = Math.Round(hw.CpuPower.Value);
+                    if (hw.CpuClock.HasValue) c["clock"] = Math.Round(hw.CpuClock.Value);
                     if (hw.CpuFan.HasValue) c["fan"] = Math.Round(hw.CpuFan.Value);
                     d["fans"] = hw.Fans;
                     d["hwSource"] = hw.Source;
@@ -426,10 +428,17 @@ class ProcReader
 class HwReading
 {
     public string Source;
-    public double? CpuTemp, CpuPower, CpuFan;
+    public double? CpuTemp, CpuPower, CpuFan, CpuClock;
     public List<object> Fans = new List<object>();
     public List<FanChannel> Channels = new List<FanChannel>();
     public Dictionary<string, double> Temps = new Dictionary<string, double>();
+
+    // "Core #3" is a core's real clock; "Core #3 (Effective)" and "Cores (Average)" are averages
+    public void AddClock(string name, double mhz)
+    {
+        int n;
+        if (name.StartsWith("Core #") && int.TryParse(name.Substring(6), out n) && mhz > 0 && mhz < 10000 && !(CpuClock >= mhz)) CpuClock = mhz;
+    }
 
     public void AddFan(string name, double rpm)
     {
@@ -526,6 +535,7 @@ class Lhm
             if (hwType == "Cpu" && type == "Temperature" && (name.StartsWith("Core (Tctl/Tdie)") || (!r.CpuTemp.HasValue && name.Contains("Tctl"))))
                 r.CpuTemp = val.Value;
             else if (hwType == "Cpu" && type == "Power" && name == "Package") r.CpuPower = val.Value;
+            else if (hwType == "Cpu" && type == "Clock") r.AddClock(name, val.Value);
             else if ((hwType == "SuperIO" || gpu) && type == "Fan")
             {
                 fanRpm[index] = val.Value;

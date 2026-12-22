@@ -28,6 +28,9 @@ static class Tests
         hw.CpuTemp = 50; for (int i = 0; i < 60; i++) fans.Tick(hw, 40, "balanced", false, s);
         T("the pump keeps its minimum", cs[2].last >= 50);
 
+        var ck = new HwReading(); foreach (var n in new[] { "Core #7=3988", "Core #1=5225", "Core #1 (Effective)=5400", "Cores (Average)=5300", "Bus Speed=9000", "Core #2=NaN", "Core #8=3458" }) ck.AddClock(n.Split('=')[0], double.Parse(n.Split('=')[1], System.Globalization.CultureInfo.InvariantCulture));
+        T("the CPU clock is the fastest core's", ck.CpuClock == 5225);
+
         // ---- updates
         string sha, other, key, wrongKey; Func<string, string, string> sign;
         using (var h = SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
