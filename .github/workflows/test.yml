@@ -1,0 +1,21 @@
+# Builds S50 with its launcher and runs the security tests. Publishes nothing.
+name: test
+on:
+  push:
+    branches: ['test/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, pinned
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File source\build.ps1
+      - name: Test
+        shell: pwsh
+        run: pwsh -NoProfile -File source\test.ps1 -Launcher

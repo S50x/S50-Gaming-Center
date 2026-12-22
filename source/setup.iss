@@ -46,12 +46,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [InstallDelete]
 ; files a newer version no longer has must not stay behind
 Type: filesandordirs; Name: "{app}\app"
+Type: files; Name: "{app}\Microsoft.Web.WebView2.Core.dll"
+Type: files; Name: "{app}\Microsoft.Web.WebView2.WinForms.dll"
+Type: files; Name: "{app}\WebView2Loader.dll"
 
 [Files]
 Source: "..\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs

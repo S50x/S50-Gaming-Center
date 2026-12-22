@@ -3,3 +3,6 @@
 /release/
 /previous/
 /screenshot-*.png
+/app/S50.exe
+/app/*.dll
+*.pem

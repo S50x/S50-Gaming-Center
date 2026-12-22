@@ -1,4 +1,5 @@
-# Builds "S50 Gaming Center.exe" with the C# compiler that ships with Windows (.NET Framework 4.8).
+# Builds app\S50.exe with the C# compiler that ships with Windows (.NET Framework 4.8),
+# and its launcher "S50 Gaming Center.exe" where Microsoft C++ is installed (launcher.ps1).
 #   powershell -ExecutionPolicy Bypass -File source\build.ps1
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -49,13 +50,18 @@ foreach ($fr in $frames) { $w.Write($fr) }
 # ---- compile
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $fw  = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
-$out = Join-Path $root 'S50 Gaming Center.exe'
+$out = Join-Path $root 'app\S50.exe'
 $wv  = Join-Path $root 'app\webview2'
 & $csc /nologo /target:winexe /optimize+ "/out:$out" "/win32icon:$(Join-Path $root 'app\s50.ico')" "/win32manifest:$(Join-Path $here 'app.manifest')" `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Core.dll "/r:$fw\System.Web.Extensions.dll" `
     "/r:$wv\Microsoft.Web.WebView2.Core.dll" "/r:$wv\Microsoft.Web.WebView2.WinForms.dll" `
-    (Join-Path $here 'S50.cs') (Join-Path $here 'Window.cs') (Join-Path $here 'Overlay.cs') (Join-Path $here 'Sensors.cs') (Join-Path $here 'Fans.cs') (Join-Path $here 'Tasks.cs') (Join-Path $here 'Gaming.cs') (Join-Path $here 'History.cs') (Join-Path $here 'Health.cs') (Join-Path $here 'System.cs') (Join-Path $here 'Popup.cs') (Join-Path $here 'Updater.cs') (Join-Path $here 'Safe.cs')
+    (Join-Path $here 'S50.cs') (Join-Path $here 'Window.cs') (Join-Path $here 'Overlay.cs') (Join-Path $here 'Sensors.cs') (Join-Path $here 'Fans.cs') (Join-Path $here 'Tasks.cs') (Join-Path $here 'Gaming.cs') (Join-Path $here 'History.cs') (Join-Path $here 'Health.cs') (Join-Path $here 'System.cs') (Join-Path $here 'Popup.cs') (Join-Path $here 'Updater.cs') (Join-Path $here 'Safe.cs') (Join-Path $here 'UpdateKey.cs')
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 # the WebView2 dlls must sit next to the exe (or be found through the app config); copy them beside it
-Copy-Item (Join-Path $wv '*.dll') $root -Force
+Copy-Item (Join-Path $wv '*.dll') (Join-Path $root 'app') -Force
 "built: $out"
+# up to 0.0.6 these were beside the launcher; an old launcher must not stay either
+'S50 Gaming Center.exe', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll' | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path $_ } | Remove-Item
+$version = [regex]::Match([IO.File]::ReadAllText((Join-Path $here 'S50.cs')), 'Version = "(\d+\.\d+\.\d+)"').Groups[1].Value
+$release = Join-Path $root 'release'; New-Item -ItemType Directory -Force $release | Out-Null
+& (Join-Path $here 'launcher.ps1') -OutDir $release -Version $version
