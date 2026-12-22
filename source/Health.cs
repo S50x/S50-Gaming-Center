@@ -182,7 +182,7 @@ class Monitor50
         Current = this;
         Energy = new EnergyMeter(dataDir); Dust = new DustDetector(dataDir); Alerts = new Alerts(dataDir, notify);
         dust = Dust.Status();
-        Updates = new Updater(App.Root, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "S50GamingCenter", "update"), App.Version);
+        Updates = new Updater(App.Root, App.Version);
         fast = new Thread(Fast) { IsBackground = true, Name = "monitor" };
         slow = new Thread(Slow) { IsBackground = true, Name = "monitor-slow" };
         fast.Start(); slow.Start();

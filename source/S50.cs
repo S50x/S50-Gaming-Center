@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.1";
+    public const string Version = "0.0.2";
     public static string Root, AppDir, ConfigPath, DataDir;
     public static Sensors Sensors;
     public static Dictionary<string, object> Config;
@@ -29,7 +29,7 @@ static class App
         using (var mutex = new Mutex(false, "S50GamingCenter.Single"))
         {
             bool owned;
-            try { owned = mutex.WaitOne(restart ? 15000 : 0); } catch (AbandonedMutexException) { owned = true; }
+            try { owned = mutex.WaitOne(restart ? 60000 : 0); } catch (AbandonedMutexException) { owned = true; }
             if (!owned) { SignalOpen(); return; }
 
             // Not elevated but the admin launcher task exists: start through it (admin, no UAC prompt) and leave.
@@ -145,6 +145,18 @@ static class App
         try { File.WriteAllText(ConfigPath, Json.Serialize(Config)); } catch { }
     }
 
+    // the first start of a new version says so
+    public static void NoticeUpdated()
+    {
+        object old; Config.TryGetValue("version", out old);
+        if ((old as string) == Version) return;
+        Config["version"] = Version; SaveConfig();
+        string from = old as string;
+        if (from == null) return;                   // first run, or a version that did not note its number
+        Log.Write("first start after the update from " + from);
+        Popup.Add(Tr("تم تحديث S50", "S50 is updated"), Tr("صار عندك " + Version + " بدل " + from, "You now have " + Version + " instead of " + from), "settings", false);
+    }
+
     public static string Lang { get { return (Config["lang"] as string) == "ar" ? "ar" : "en"; } }
     public static string Tr(string ar, string en) { return Lang == "ar" ? ar : en; }
     public static Dictionary<string, object> Overlay { get { return (Dictionary<string, object>)Config["overlay"]; } }
@@ -255,8 +267,8 @@ static class App
             case "appCheck":
                 Monitor50.Current.CheckAppNow();
                 return;
-            case "appInstall":
-                InstallUpdate();
+            case "appPage":
+                Monitor50.Current.Updates.OpenPage();
                 return;
             case "driverPage":
                 NvidiaDriver.OpenPage(State()["driver"] as Dictionary<string, object>);
@@ -278,20 +290,6 @@ static class App
                 break;
         }
         reply(new Dictionary<string, object> { { "type", "config" }, { "config", ConfigForUi() } });
-    }
-    static void InstallUpdate()
-    {
-        if (Gaming.Playing) return;                 // the page says so too: never restart in the middle of a game
-        ThreadPool.QueueUserWorkItem(x =>
-        {
-            if (!Monitor50.Current.Updates.Install()) return;
-            TrayHost.Current.BeginInvoke(new Action(() =>
-            {
-                // the new copy inherits this one's rights and waits until this one has handed the fans back
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Application.ExecutablePath, "--restart") { UseShellExecute = false });
-                TrayHost.Current.Quit();
-            }));
-        });
     }
     static void Sessions(Action<object> reply)
     {
@@ -392,6 +390,7 @@ class TrayHost : Form
             ChangeWindowMessageFilterEx(Handle, App.OpenMsg, 1, IntPtr.Zero);
             ChangeWindowMessageFilterEx(Handle, App.QuitMsg, 1, IntPtr.Zero);
             if (openAtStart) BeginInvoke(new Action(OpenWindow));
+            BeginInvoke(new Action(App.NoticeUpdated));
         }
         base.SetVisibleCore(false);
     }

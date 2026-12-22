@@ -19,7 +19,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           $version = $env:TAG.TrimStart('v')
-          $zip = "release/S50-Gaming-Center-$version.zip"
+          $zip = "release/S50.Gaming.Center.$version.zip"
           if (-not (Test-Path $zip)) { throw "App.Version in S50.cs does not match the tag $env:TAG" }
           git fetch --force origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
           git tag -l --format='%(contents)' $env:TAG | Set-Content notes.txt

@@ -35,7 +35,7 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 | `source\Tasks.cs` | scheduled tasks: `S50GamingCenter\Launch` (elevated, no UAC) and `\Startup` |
 | `source\History.cs` | session reports, energy per day, dust detector |
 | `source\Health.cs` | alerts, and the one-second loop behind energy, dust and alerts |
-| `source\Updater.cs` | checks the GitHub releases and installs a new version when asked |
+| `source\Updater.cs` | checks the GitHub releases for a newer version |
 | `source\release.ps1` | builds and packs the zip for a GitHub release |
 | `source\Popup.cs` | the app's own corner notification (Windows toasts are off on this PC) |
 | `source\System.cs` | drives + health, installed game sizes, power plans, NVIDIA driver check |
@@ -64,9 +64,13 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 2. Push a tag `v<version>`. GitHub builds the zip and publishes the release (`.github\workflows\release.yml`).
    The tag message becomes the notes shown in the app. `source\release.ps1` builds the same zip on this PC.
 
-S50 looks at the project in `app\update.json` once a day. It installs only on request, only from that project, and only
-when the SHA-256 published by GitHub and the version inside the package match. The replaced files stay in `previous\`
-until the next update; copy them back to return to the old version.
+S50 looks at the project in `app\update.json` once a day and tells when a newer version is out. It never replaces its own files:
+the button opens the release page.
+
+## Installing a new version
+1. Download `S50.Gaming.Center.<version>.zip` from the release page.
+2. Close S50 from its tray icon.
+3. Extract the zip over the S50 folder and choose to replace the files. Settings and sessions are kept in `%APPDATA%`.
 
 ## Notes
 - Lighting is left to MSI Center (Mystic Light); S50 doesn't touch RGB (removed in 0.4.0).

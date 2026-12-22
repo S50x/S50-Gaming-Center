@@ -1,4 +1,4 @@
-# Builds S50 and packs release\S50-Gaming-Center-<version>.zip, the file the updater looks for.
+# Builds S50 and packs release\S50.Gaming.Center.<version>.zip.
 # Pushing a tag v<version> runs this on GitHub and publishes the zip. The version is App.Version in S50.cs.
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -8,7 +8,7 @@ $version = [regex]::Match([IO.File]::ReadAllText((Join-Path $here 'S50.cs')), 'V
 if (-not $version) { throw 'no version found' }
 & (Join-Path $here 'build.ps1')
 $out = Join-Path $root 'release'; New-Item -ItemType Directory -Force $out | Out-Null
-$zip = Join-Path $out "S50-Gaming-Center-$version.zip"
+$zip = Join-Path $out "S50.Gaming.Center.$version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $files = @('S50 Gaming Center.exe', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll', 'README.md', 'THIRD-PARTY.md') | ForEach-Object { Get-Item (Join-Path $root $_) }
