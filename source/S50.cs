@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.3";
+    public const string Version = "0.0.4";
     public static string Root, AppDir, ConfigPath, DataDir;
     public static Sensors Sensors;
     public static Dictionary<string, object> Config;
@@ -267,6 +267,9 @@ static class App
             case "appCheck":
                 Monitor50.Current.CheckAppNow();
                 return;
+            case "appInstall":
+                InstallUpdate();
+                return;
             case "appPage":
                 Monitor50.Current.Updates.OpenPage();
                 return;
@@ -290,6 +293,14 @@ static class App
                 break;
         }
         reply(new Dictionary<string, object> { { "type", "config" }, { "config", ConfigForUi() } });
+    }
+    static void InstallUpdate()
+    {
+        if (Gaming.Playing) return;                 // the page says so too: never restart in the middle of a game
+        ThreadPool.QueueUserWorkItem(x =>
+        {
+            if (Monitor50.Current.Updates.Install()) TrayHost.Current.BeginInvoke(new Action(TrayHost.Current.Quit));
+        });
     }
     static void Sessions(Action<object> reply)
     {

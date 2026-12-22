@@ -19,9 +19,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           $version = $env:TAG.TrimStart('v')
-          $zip = "release/S50.Gaming.Center.$version.zip"
-          if (-not (Test-Path $zip)) { throw "App.Version in S50.cs does not match the tag $env:TAG" }
+          $setup = "release/S50.Gaming.Center.Setup.$version.exe"
+          if (-not (Test-Path $setup)) { throw "App.Version in S50.cs does not match the tag $env:TAG" }
           git fetch --force origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
           git tag -l --format='%(contents)' $env:TAG | Set-Content notes.txt
-          gh release create $env:TAG $zip --title "S50 Gaming Center $version" --notes-file notes.txt --verify-tag
+          gh release create $env:TAG $setup --title "S50 Gaming Center $version" --notes-file notes.txt --verify-tag
           if ($LASTEXITCODE) { throw 'release failed' }

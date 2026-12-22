@@ -35,8 +35,8 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 | `source\Tasks.cs` | scheduled tasks: `S50GamingCenter\Launch` (elevated, no UAC) and `\Startup` |
 | `source\History.cs` | session reports, energy per day, dust detector |
 | `source\Health.cs` | alerts, and the one-second loop behind energy, dust and alerts |
-| `source\Updater.cs` | checks the GitHub releases for a newer version |
-| `source\release.ps1` | builds and packs the zip for a GitHub release |
+| `source\Updater.cs` | checks the GitHub releases and runs the new Setup when asked |
+| `source\release.ps1` | builds the app and its Setup (`source\setup.iss`, Inno Setup 6) |
 | `source\Popup.cs` | the app's own corner notification (Windows toasts are off on this PC) |
 | `source\System.cs` | drives + health, installed game sizes, power plans, NVIDIA driver check |
 | `app\ui\index.html` | the interface: dashboard, gaming, fans, settings |
@@ -61,16 +61,16 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 
 ## Publishing an update
 1. Raise `App.Version` in `source\S50.cs` by one (0.0.1, 0.0.2, ...) and commit.
-2. Push a tag `v<version>`. GitHub builds the zip and publishes the release (`.github\workflows\release.yml`).
-   The tag message becomes the notes shown in the app. `source\release.ps1` builds the same zip on this PC.
+2. Push a tag `v<version>`. GitHub builds the Setup and publishes the release (`.github\workflows\release.yml`).
+   The tag message becomes the notes shown in the app. `source\release.ps1` builds the same Setup on this PC.
 
-S50 looks at the project in `app\update.json` once a day and tells when a newer version is out. It never replaces its own files:
-the button opens the release page.
+S50 looks at the project in `app\update.json` once a day and tells when a newer version is out. **Update now** downloads the
+new Setup from that project's release, compares its SHA-256 with the one GitHub publishes, and runs it. The Setup closes S50,
+installs the new version and opens it again.
 
-## Installing a new version
-1. Download `S50.Gaming.Center.<version>.zip` from the release page.
-2. Close S50 from its tray icon.
-3. Extract the zip over the S50 folder and choose to replace the files. Settings and sessions are kept in `%APPDATA%`.
+## Installing
+Download `S50.Gaming.Center.Setup.<version>.exe` from the newest release and run it. Remove it from Windows Settings > Apps.
+Settings and sessions are in `%APPDATA%\S50GamingCenter` and stay after an update or removal.
 
 ## Notes
 - Lighting is left to MSI Center (Mystic Light); S50 doesn't touch RGB (removed in 0.4.0).

@@ -1,12 +1,14 @@
 // S50 Gaming Center - looks for a newer version in the GitHub releases of the project named in app\update.json.
-// It only tells: the button opens the release page in the browser, and the user downloads and installs it.
-// The app does not replace its own files. 0.0.1 did, and antivirus behaviour protection (rightly) distrusts that.
+// Nothing installs until the user presses the button. Then the next Setup is downloaded, its SHA-256 is compared with the
+// one GitHub publishes, and it is run with a visible progress window. The Setup closes S50, installs and starts it again;
+// the app never replaces its own files.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -22,6 +24,8 @@ class Updater
 
     readonly string repo, current;
     volatile Dictionary<string, object> status;
+    string url, sha;
+    long size;
     int busy;
 
     public Updater(string appRoot, string version)
@@ -34,10 +38,11 @@ class Updater
 
     public Dictionary<string, object> Status() { return status; }
 
-    // state: off | idle | none (no release yet) | ok | newer | error
-    void Set(string state, string error, string latest, string notes)
+    // state: off | idle | none (no release yet) | ok | newer | downloading | installing | error
+    // setup: the release has a verified Setup; without one the button opens the release page
+    void Set(string state, string error, string latest, string notes, int pct = 0)
     {
-        status = new Dictionary<string, object> { { "state", state }, { "latest", latest }, { "error", error }, { "notes", notes } };
+        status = new Dictionary<string, object> { { "state", state }, { "latest", latest }, { "error", error }, { "notes", notes }, { "pct", pct }, { "setup", url != null } };
     }
 
     public void Check()
@@ -45,16 +50,21 @@ class Updater
         if (repo == "" || Interlocked.Exchange(ref busy, 1) == 1) return;
         try
         {
+            Cleanup();
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var rq = (HttpWebRequest)WebRequest.Create(Api + repo + "/releases/latest");
             rq.UserAgent = "S50-Gaming-Center"; rq.Accept = "application/vnd.github+json"; rq.Timeout = 15000; rq.ReadWriteTimeout = 30000;
             string body;
             using (var rs = rq.GetResponse()) using (var s = new StreamReader(rs.GetResponseStream())) body = s.ReadToEnd();
             var d = App.Json.Deserialize<Dictionary<string, object>>(body);
-            Version v;
+            Version v; url = sha = null;
             string tag = (Js.Str(d, "tag_name") ?? "").TrimStart('v', 'V');
             if (!Regex.IsMatch(tag, @"^\d+\.\d+\.\d+$") || !Version.TryParse(tag, out v)) throw new Exception("release tag is not a version");
             if (v <= Version.Parse(current)) { Set("ok", null, tag, null); return; }
+            string name = "S50.Gaming.Center.Setup." + tag + ".exe", want = Site + repo + "/releases/download/v" + tag + "/" + name;
+            foreach (var a in Js.List(d, "assets"))
+                if (Js.Str(a, "name") == name && Js.Str(a, "browser_download_url") == want && Regex.IsMatch(Js.Str(a, "digest") ?? "", "^sha256:[0-9a-fA-F]{64}$"))
+                { sha = Js.Str(a, "digest").Substring(7); size = (long)(Js.Num(a, "size") ?? 0); url = want; }
             string notes = Js.Str(d, "body") ?? "";
             Set("newer", null, tag, notes.Length > 600 ? notes.Substring(0, 600) + "…" : notes);
         }
@@ -68,10 +78,55 @@ class Updater
         finally { busy = 0; }
     }
 
+    static string Folder { get { return Path.Combine(Path.GetTempPath(), "S50-Update"); } }
+    // the Setup of the last update is not needed once this version runs
+    public static void Cleanup() { try { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); } catch { } }
+
+    // true = the Setup is running and S50 should close
+    public bool Install()
+    {
+        if (url == null || Interlocked.Exchange(ref busy, 1) == 1) return false;
+        string latest = Js.Str(status, "latest"), notes = Js.Str(status, "notes");
+        try
+        {
+            Set("downloading", null, latest, notes);
+            string dir = Path.Combine(Folder, Guid.NewGuid().ToString("N")), file = Path.Combine(dir, "S50.Gaming.Center.Setup." + latest + ".exe");
+            Directory.CreateDirectory(dir);
+            var rq = (HttpWebRequest)WebRequest.Create(url);
+            rq.UserAgent = "S50-Gaming-Center"; rq.Timeout = 15000; rq.ReadWriteTimeout = 30000;
+            using (var rs = rq.GetResponse()) using (var s = rs.GetResponseStream()) using (var o = File.Create(file))
+            {
+                var b = new byte[81920]; long got = 0; int n, last = 0;
+                while ((n = s.Read(b, 0, b.Length)) > 0)
+                {
+                    got += n;
+                    if (got > 200L * 1024 * 1024) throw new Exception("the file is too large");
+                    o.Write(b, 0, n);
+                    int pct = size > 0 ? (int)Math.Min(99, got * 100 / size) : 0;
+                    if (pct != last) { last = pct; Set("downloading", null, latest, notes, pct); }
+                }
+            }
+            // kept open without write sharing from the check until it runs, so nothing can change it in between
+            using (var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read)) using (var h = SHA256.Create())
+            {
+                if (!string.Equals(BitConverter.ToString(h.ComputeHash(f)).Replace("-", ""), sha, StringComparison.OrdinalIgnoreCase)) throw new Exception("checksum mismatch");
+                Set("installing", null, latest, notes, 100);
+                Log.Write("running the Setup of " + latest);
+                Run(file, "/SILENT /SP- /NORESTART /LANG=" + App.Lang);
+            }
+            return true;
+        }
+        catch (Exception e) { Set("error", e.Message, latest, notes); Log.Write("update: " + e.Message); return false; }
+        finally { busy = 0; }
+    }
+
+    // changed by the tests only
+    public Action<string, string> Run = (file, args) => { using (Process.Start(new ProcessStartInfo(file, args) { UseShellExecute = true })) { } };
+
     // built here from the project name and the checked version, never taken from the answer
     public string Page()
     {
-        return Js.Str(status, "state") == "newer" ? Site + repo + "/releases/tag/v" + Js.Str(status, "latest") : null;
+        return Js.Str(status, "latest") != null && Js.Str(status, "state") != "ok" ? Site + repo + "/releases/tag/v" + Js.Str(status, "latest") : null;
     }
 
     public void OpenPage()
