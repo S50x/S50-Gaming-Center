@@ -2,11 +2,10 @@
 param([switch]$Launcher)
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path; $root = Split-Path -Parent $here
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('s50-test-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
-$fw = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'; $wv = Join-Path $root 'app\webview2'; $failed = 0
+$fw = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'; $wv = Join-Path $root 'app\webview2'; $failed = 0; $lines = @()
 function Show([string]$text, [bool]$pass) {
     if (-not $pass) { $script:failed++ }
-    $line = "$(if ($pass) { 'PASS' } else { 'FAIL' }) $text"; $line
-    if ($env:GITHUB_ACTIONS) { "::$(if ($pass) { 'notice' } else { 'error' }) title=test::$line" }
+    $line = "$(if ($pass) { 'PASS' } else { 'FAIL' }) $text"; $line; $script:lines += $line
 }
 try {
     # ---- sign.ps1 with a throwaway key, in a copy with a pretend GitHub
@@ -57,13 +56,28 @@ try {
         Start-Process $exe '--quit' -Wait; $gone = if ($p) { $p.WaitForExit(15000) } else { $false }
         Show 'launcher: passes --quit on and S50 closes' $gone
         foreach ($k in $bad.Keys) { Remove-Item "env:$k" }
-        # the same settings in the user's registry, which .NET also reads
+        # .NET also reads such settings from the user's registry, which any program can write
         $reg = 'HKCU:\Software\Microsoft\.NETFramework'; New-Item $reg -Force | Out-Null
-        Set-ItemProperty $reg COR_ENABLE_PROFILING 1 -Type DWord; foreach ($k in 'COR_PROFILER', 'COR_PROFILER_PATH', 'COR_PROFILER_PATH_64') { Set-ItemProperty $reg $k $bad[$k] }
-        Start-Process $app '--quit' -Wait; Show 'registry: the same settings there are ignored by .NET' (-not (Loaded))
-        foreach ($k in $bad.Keys) { Remove-ItemProperty $reg $k -ErrorAction SilentlyContinue }
+        $tries = [ordered]@{
+            'profiler'     = @{ COR_ENABLE_PROFILING = 1; COR_PROFILER = $bad.COR_PROFILER; COR_PROFILER_PATH = $dll; COR_PROFILER_PATH_64 = $dll }
+            'compiler'     = @{ AltJit = '*'; AltJitNgen = '*'; AltJitName = $dll; JitName = $dll }
+            'other .NET'   = @{ InstallRoot = "$tmp\fake\"; Version = 'v4.0.30319' }
+            'app manager'  = @{ APPDOMAIN_MANAGER_ASM = 'probe, Version=1.0.0.0'; APPDOMAIN_MANAGER_TYPE = 'Probe'; DEVPATH = $tmp }
+        }
+        foreach ($t in $tries.Keys) {
+            foreach ($v in $tries[$t].Keys) { Set-ItemProperty $reg $v $tries[$t][$v] }
+            $p = Start-Process $app '--quit' -PassThru; $null = $p.Handle; $ended = $p.WaitForExit(8000); if (-not $ended) { $p.Kill() }
+            $lines += "INFO registry $t, without the launcher: library loaded $(Loaded), normal end $($ended -and $p.ExitCode -eq 0)"
+            Start-Process $exe '--no-elevate'; Start-Sleep 7
+            $p = Get-Process S50 -ErrorAction SilentlyContinue | Where-Object Path -eq $app | Select-Object -First 1
+            $up = [bool]$p -and [bool]($p.Modules | Where-Object ModuleName -eq 'clr.dll' | Where-Object FileName -like "$env:SystemRoot\Microsoft.NET\*")
+            Start-Process $exe '--quit' -Wait; $gone = if ($p) { $p.WaitForExit(15000) } else { $false }
+            Show "launcher: registry $t has no effect" ($up -and $gone -and -not (Loaded))
+            foreach ($v in $tries[$t].Keys) { Remove-ItemProperty $reg $v -ErrorAction SilentlyContinue }
+        }
         $i = (Get-Item $exe).VersionInfo; Show "launcher: version $($i.FileVersion)" ($i.FileVersion -match '^\d+\.\d+\.\d+$')
         Get-Content "$env:ProgramData\S50GamingCenter\log.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\d{4}-' } | Select-Object -First 12
     }
 } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
-"$failed failed"; exit [int]($failed -gt 0)
+"$failed failed"; if ($env:GITHUB_ACTIONS) { "::notice title=tests::" + ($lines -join '%0A') }   # one note: GitHub keeps only 10
+exit [int]($failed -gt 0)

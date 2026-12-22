@@ -37,6 +37,9 @@ static void clean(void)
         }
         FreeEnvironmentStringsW(all);
     }
+    // .NET looks for the same switch in the user's registry (HKCU\Software\Microsoft\.NETFramework), which any program can
+    // write too. The environment is asked first, so "off" here can not be overruled there.
+    SetEnvironmentVariableW(L"COR_ENABLE_PROFILING", L"0");
     // where Windows is comes from Windows, not from the environment
     SetEnvironmentVariableW(L"SystemRoot", win);
     SetEnvironmentVariableW(L"windir", win);
