@@ -30,7 +30,7 @@ static class App
         Safe.Harden();
         // "--quit": ask the running copy to close. Windows drops the message when a normal program sends it to an
         // elevated S50; the Setup is elevated too and uses the same message.
-        if (Array.IndexOf(args, "--quit") >= 0) { PostMessage((IntPtr)0xffff, QuitMsg, IntPtr.Zero, IntPtr.Zero); return; }
+        if (Array.IndexOf(args, "--quit") >= 0) { AskToQuit(); return; }
         bool restart = Array.IndexOf(args, "--restart") >= 0;   // elevated relaunch: wait for the old copy to exit
         using (var mutex = new Mutex(false, "S50GamingCenter.Single"))
         {
@@ -113,6 +113,17 @@ static class App
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
     public static readonly uint OpenMsg = RegisterWindowMessage(OpenMsgName);
     public static readonly uint QuitMsg = RegisterWindowMessage("S50GamingCenter.Quit");
+    // A copy that is still starting can not hear the message yet, so repeat it until that copy is gone (20 s at most).
+    static void AskToQuit()
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            PostMessage((IntPtr)0xffff, QuitMsg, IntPtr.Zero, IntPtr.Zero);
+            try { Mutex m; if (!Mutex.TryOpenExisting("S50GamingCenter.Single", out m)) return; m.Dispose(); }
+            catch (UnauthorizedAccessException) { return; }   // elevated copy, and this one is not: it never hears us
+            Thread.Sleep(500);
+        }
+    }
     static void SignalOpen() { PostMessage((IntPtr)0xffff, OpenMsg, IntPtr.Zero, IntPtr.Zero); }
 
     // ------------------------------------------------------------------ config

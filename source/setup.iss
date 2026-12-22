@@ -77,9 +77,10 @@ var i: Integer;
 begin
   if CheckForMutexes('S50GamingCenter.Single') then
   begin
-    PostBroadcastMessage(RegisterWindowMessage('S50GamingCenter.Quit'), 0, 0);
     for i := 1 to 60 do
     begin
+      // every time: an S50 that is still starting can not hear it yet
+      PostBroadcastMessage(RegisterWindowMessage('S50GamingCenter.Quit'), 0, 0);
       if not CheckForMutexes('S50GamingCenter.Single') then Break;
       Sleep(500);
     end;

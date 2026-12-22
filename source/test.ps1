@@ -57,6 +57,9 @@ try {
         Start-Process $exe '--quit' -Wait; $gone = if ($p) { $p.WaitForExit(15000) } else { $false }
         Show 'launcher: passes --quit on and S50 closes' $gone
         foreach ($k in $bad.Keys) { Remove-Item "env:$k" }
+        $p = Start-Process $app '--no-elevate' -PassThru; $null = $p.Handle; $m = $null
+        foreach ($i in 1..100) { if ([Threading.Mutex]::TryOpenExisting('S50GamingCenter.Single', [ref]$m)) { $m.Dispose(); break }; Start-Sleep -Milliseconds 50 }
+        Start-Process $app '--quit' -Wait; Show 'a close order sent while S50 is starting is not lost' ($p.WaitForExit(15000))
         # .NET also reads such settings from the user's registry, which any program can write
         $reg = 'HKCU:\Software\Microsoft\.NETFramework'; New-Item $reg -Force | Out-Null
         $far = '..\..\..\..\S50Probe\probe.dll'; New-Item -ItemType Directory -Force 'C:\S50Probe' | Out-Null; Copy-Item $dll 'C:\S50Probe'   # seen from the .NET folder
