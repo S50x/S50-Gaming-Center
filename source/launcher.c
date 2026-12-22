@@ -40,6 +40,9 @@ static void clean(void)
     // .NET looks for the same switch in the user's registry (HKCU\Software\Microsoft\.NETFramework), which any program can
     // write too. The environment is asked first, so "off" here can not be overruled there.
     SetEnvironmentVariableW(L"COR_ENABLE_PROFILING", L"0");
+    // The same for the names of .NET's own compiler library: always the real one.
+    SetEnvironmentVariableW(L"COMPLUS_JitName", L"clrjit.dll");
+    SetEnvironmentVariableW(L"COMPLUS_AltJitName", L"clrjit.dll");
     // where Windows is comes from Windows, not from the environment
     SetEnvironmentVariableW(L"SystemRoot", win);
     SetEnvironmentVariableW(L"windir", win);

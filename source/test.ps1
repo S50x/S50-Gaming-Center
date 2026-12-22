@@ -58,9 +58,12 @@ try {
         foreach ($k in $bad.Keys) { Remove-Item "env:$k" }
         # .NET also reads such settings from the user's registry, which any program can write
         $reg = 'HKCU:\Software\Microsoft\.NETFramework'; New-Item $reg -Force | Out-Null
+        $far = '..\..\..\..\S50Probe\probe.dll'; New-Item -ItemType Directory -Force 'C:\S50Probe' | Out-Null; Copy-Item $dll 'C:\S50Probe'   # seen from the .NET folder
         $tries = [ordered]@{
             'profiler'     = @{ COR_ENABLE_PROFILING = 1; COR_PROFILER = $bad.COR_PROFILER; COR_PROFILER_PATH = $dll; COR_PROFILER_PATH_64 = $dll }
-            'compiler'     = @{ AltJit = '*'; AltJitNgen = '*'; AltJitName = $dll; JitName = $dll }
+            'compiler'     = @{ JitName = $dll }
+            'compiler 2'   = @{ AltJit = '*'; AltJitNgen = '*'; AltJitName = $dll }
+            'compiler 3'   = @{ AltJit = '*'; AltJitNgen = '*'; AltJitName = $far; JitName = $far }
             'other .NET'   = @{ InstallRoot = "$tmp\fake\"; Version = 'v4.0.30319' }
             'app manager'  = @{ APPDOMAIN_MANAGER_ASM = 'probe, Version=1.0.0.0'; APPDOMAIN_MANAGER_TYPE = 'Probe'; DEVPATH = $tmp }
         }
@@ -68,7 +71,7 @@ try {
             foreach ($v in $tries[$t].Keys) { Set-ItemProperty $reg $v $tries[$t][$v] }
             $p = Start-Process $app '--quit' -PassThru; $null = $p.Handle; $ended = $p.WaitForExit(8000); if (-not $ended) { $p.Kill() }
             $lines += "INFO registry $t, without the launcher: library loaded $(Loaded), normal end $($ended -and $p.ExitCode -eq 0)"
-            Start-Process $exe '--no-elevate'; Start-Sleep 7
+            Start-Process $exe '--no-elevate'; Start-Sleep 5
             $p = Get-Process S50 -ErrorAction SilentlyContinue | Where-Object Path -eq $app | Select-Object -First 1
             $up = [bool]$p -and [bool]($p.Modules | Where-Object ModuleName -eq 'clr.dll' | Where-Object FileName -like "$env:SystemRoot\Microsoft.NET\*")
             Start-Process $exe '--quit' -Wait; $gone = if ($p) { $p.WaitForExit(15000) } else { $false }
