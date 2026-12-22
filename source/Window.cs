@@ -27,6 +27,10 @@ class MainWindow : Form
 
     static string wanted;       // page to open once the interface is ready
 
+    // ".invalid" can never be a real website (RFC 2606)
+    const string Host = "s50.invalid";
+    public static bool Ours(string uri) { Uri u; return Uri.TryCreate(uri, UriKind.Absolute, out u) && u.Scheme == "https" && u.Host == Host && u.IsDefaultPort; }
+
     static void GoWanted()
     {
         if (wanted == null || current == null || !current.ready) return;
@@ -42,6 +46,13 @@ class MainWindow : Form
             if (current.WindowState == FormWindowState.Minimized) current.WindowState = FormWindowState.Normal;
             current.Show(); current.Activate(); SetForegroundWindow(current.Handle);
             GoWanted();
+            return;
+        }
+        string problem = Safe.BrowserProblem();
+        if (problem != null)
+        {
+            Log.Write("window not opened: " + problem);
+            MessageBox.Show(App.Tr("ما فتحت النافذة، لأن إعداد WebView2 هذا مو آمن أو ناقص:\n", "The window was not opened, because this WebView2 setting is unsafe or missing:\n") + problem, App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         current = new MainWindow();
@@ -80,7 +91,7 @@ class MainWindow : Form
         Bounds = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + (area.Height - h) / 2, w, h);
         MinimumSize = new Size((int)Math.Min(980 * scale, area.Width * 0.8), (int)Math.Min(640 * scale, area.Height * 0.8));
 
-        web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Transparent };
+        web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Transparent, AllowExternalDrop = false };
         web.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = App.DataDir, AdditionalBrowserArguments = BrowserArgs };
         web.CoreWebView2InitializationCompleted += (s, e) =>
         {
@@ -92,21 +103,28 @@ class MainWindow : Form
             }
             var cw = web.CoreWebView2;
             var st = cw.Settings;
-            st.AreDevToolsEnabled = Environment.GetEnvironmentVariable("S50_DEVTOOLS") == "1";
+            st.AreDevToolsEnabled = !Log.IsAdmin && Environment.GetEnvironmentVariable("S50_DEVTOOLS") == "1";
+            st.AreHostObjectsAllowed = false;
             st.IsStatusBarEnabled = false;
             st.IsZoomControlEnabled = false;
             st.IsPasswordAutosaveEnabled = false;
             st.IsGeneralAutofillEnabled = false;
             st.AreDefaultContextMenusEnabled = st.AreDevToolsEnabled;
             st.AreBrowserAcceleratorKeysEnabled = st.AreDevToolsEnabled;
-            cw.SetVirtualHostNameToFolderMapping("s50.app", Path.Combine(App.AppDir, "ui"), CoreWebView2HostResourceAccessKind.Allow);
+            cw.SetVirtualHostNameToFolderMapping(Host, Path.Combine(App.AppDir, "ui"), CoreWebView2HostResourceAccessKind.Deny);
+            // only the page that ships with S50, and only that page may give commands
+            cw.NavigationStarting += (a, b) => { if (!Ours(b.Uri)) b.Cancel = true; };
+            cw.FrameNavigationStarting += (a, b) => { b.Cancel = true; };
+            cw.PermissionRequested += (a, b) => { b.State = CoreWebView2PermissionState.Deny; };
+            cw.DownloadStarting += (a, b) => { b.Cancel = true; };
             cw.NewWindowRequested += (a, b) => { b.Handled = true; };
             cw.WebMessageReceived += (a, b) =>
             {
+                if (!Ours(b.Source)) return;
                 try { App.HandleMessage(b.TryGetWebMessageAsString(), o => Send(o)); } catch { }
             };
             cw.NavigationCompleted += (a, b) => { ready = true; PushConfig(); Push(); GoWanted(); };
-            cw.Navigate("https://s50.app/index.html");
+            cw.Navigate("https://" + Host + "/index.html");
         };
         Controls.Add(web);
         web.EnsureCoreWebView2Async(null);

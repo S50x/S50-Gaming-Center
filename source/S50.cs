@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.5";
+    public const string Version = "0.0.6";
     public static string Root, AppDir, ConfigPath, DataDir;
     public static Sensors Sensors;
     public static Dictionary<string, object> Config;
@@ -22,9 +22,10 @@ static class App
     [STAThread]
     static void Main(string[] args)
     {
-        // "--quit": ask the running copy to close (a flag file, because Windows drops window messages from a
-        // normal process to an elevated one). Used for updates without a UAC prompt.
-        if (Array.IndexOf(args, "--quit") >= 0) { try { File.WriteAllText(QuitFlag, "quit"); } catch { } return; }
+        Safe.Harden();
+        // "--quit": ask the running copy to close. Windows drops the message when a normal program sends it to an
+        // elevated S50; the Setup is elevated too and uses the same message.
+        if (Array.IndexOf(args, "--quit") >= 0) { PostMessage((IntPtr)0xffff, QuitMsg, IntPtr.Zero, IntPtr.Zero); return; }
         bool restart = Array.IndexOf(args, "--restart") >= 0;   // elevated relaunch: wait for the old copy to exit
         using (var mutex = new Mutex(false, "S50GamingCenter.Single"))
         {
@@ -51,17 +52,18 @@ static class App
 
             Root = Path.GetDirectoryName(Application.ExecutablePath);
             AppDir = Path.Combine(Root, "app");
-            string cfgDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "S50GamingCenter");
-            Directory.CreateDirectory(cfgDir);
+            string cfgDir;
+            try { cfgDir = Safe.Data; Safe.ImportOldData(); }
+            catch (Exception e) { MessageBox.Show("S50 can not use its data folder safely. Delete it and start S50 again:\n" + e.Message, Name, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
             ConfigPath = Path.Combine(cfgDir, "config.json");
-            DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "S50GamingCenter", "WebView2");
+            DataDir = Safe.BrowserData;
             LoadConfig();
             try { AppIcon = new Icon(Path.Combine(AppDir, "s50.ico")); } catch { AppIcon = SystemIcons.Application; }
 
             Log.Write("start v" + Version + ", admin=" + Log.IsAdmin);
             if (Log.IsAdmin)
             {
-                Tasks.EnsureLauncher();                      // so later normal launches start elevated without UAC
+                Tasks.Ensure();                              // so later normal launches start elevated without UAC
                 if (StartupRunValue()) { Tasks.SetStartup(true); RemoveRunValue(); }   // migrate old HKCU Run entry
             }
             FanSettings.Current = FanSettings.From(Config["fans"] as Dictionary<string, object>);
@@ -107,7 +109,6 @@ static class App
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
     public static readonly uint OpenMsg = RegisterWindowMessage(OpenMsgName);
     public static readonly uint QuitMsg = RegisterWindowMessage("S50GamingCenter.Quit");
-    public static readonly string QuitFlag = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "S50GamingCenter", "quit.flag");
     static void SignalOpen() { PostMessage((IntPtr)0xffff, OpenMsg, IntPtr.Zero, IntPtr.Zero); }
 
     // ------------------------------------------------------------------ config
@@ -142,7 +143,7 @@ static class App
 
     public static void SaveConfig()
     {
-        try { File.WriteAllText(ConfigPath, Json.Serialize(Config)); } catch { }
+        Js.Save(ConfigPath, Config);
     }
 
     // the first start of a new version says so
@@ -383,10 +384,8 @@ class TrayHost : Form
         });
 
         timer = new System.Windows.Forms.Timer { Interval = 1000 };
-        try { File.Delete(App.QuitFlag); } catch { }
         timer.Tick += (s, e) =>
         {
-            if (File.Exists(App.QuitFlag)) { try { File.Delete(App.QuitFlag); } catch { } Quit(); return; }
             UpdateOverlay(); MainWindow.Push(); UpdateTrayText(); Popup.Next();
         };
         timer.Start();
@@ -398,8 +397,7 @@ class TrayHost : Form
         {
             CreateHandle();
             RegisterHotKey(Handle, 1, 0x2 | 0x4 | 0x4000, (uint)Keys.O);   // Ctrl+Shift+O, no repeat
-            ChangeWindowMessageFilterEx(Handle, App.OpenMsg, 1, IntPtr.Zero);
-            ChangeWindowMessageFilterEx(Handle, App.QuitMsg, 1, IntPtr.Zero);
+            signals = new Signals(this);
             if (openAtStart) BeginInvoke(new Action(OpenWindow));
             BeginInvoke(new Action(App.NoticeUpdated));
         }
@@ -409,9 +407,22 @@ class TrayHost : Form
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == 0x0312 && m.WParam.ToInt32() == 1) ToggleOverlay();   // WM_HOTKEY
-        else if (m.Msg == App.OpenMsg) OpenWindow();
-        else if (m.Msg == App.QuitMsg) Quit();
         base.WndProc(ref m);
+    }
+
+    // Windows sends broadcasts only to hidden windows without an owner, and this form has one. A normal program may ask
+    // an elevated S50 to show its window; closing it is only accepted from an equal or higher one, like the Setup.
+    Signals signals;
+    class Signals : NativeWindow
+    {
+        readonly TrayHost host;
+        public Signals(TrayHost h) { host = h; CreateHandle(new CreateParams { Caption = "S50 signals" }); ChangeWindowMessageFilterEx(Handle, App.OpenMsg, 1, IntPtr.Zero); }
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == App.OpenMsg) host.OpenWindow();
+            else if (m.Msg == App.QuitMsg) host.Quit();
+            base.WndProc(ref m);
+        }
     }
 
     void OpenWindow() { MainWindow.ShowOrActivate(null); }
@@ -491,6 +502,7 @@ class TrayHost : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         UnregisterHotKey(Handle, 1);
+        if (signals != null) signals.DestroyHandle();
         tray.Visible = false;
         base.OnFormClosed(e);
     }

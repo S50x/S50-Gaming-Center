@@ -498,7 +498,7 @@ class Gaming
         foreach (var exe in s.Close)
         {
             if (!running) break;
-            if (string.Equals(exe, path, StringComparison.OrdinalIgnoreCase) || !CloseApp(exe)) continue;
+            if (string.Equals(exe, path, StringComparison.OrdinalIgnoreCase) || !MayClose(exe) || !CloseApp(exe)) continue;
             closed.Add(exe); SaveRestore();
             Log.Write("gaming mode: closed " + Path.GetFileName(exe));
         }
@@ -525,10 +525,22 @@ class Gaming
         try { return (Guid)Marshal.PtrToStructure(p, typeof(Guid)); } finally { LocalFree(p); }
     }
 
+    static readonly int Session = Process.GetCurrentProcess().SessionId;
+
+    // never Windows itself, security software, game launchers, store apps (can not be reopened by path) or S50
+    public static bool MayClose(string exe)
+    {
+        if (exe.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return false;
+        string low = exe.ToLowerInvariant(), file = Path.GetFileName(low);
+        return low.EndsWith(".exe") && exe.IndexOf('"') < 0 && !low.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\")
+            && !string.Equals(exe, System.Windows.Forms.Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)
+            && !low.Contains(@"\windowsapps\") && !low.Contains("webview2") && !low.Contains("bitdefender") && !Protect.Any(x => file.Contains(x));
+    }
+
     static List<Process> Running(string exe)
     {
         string n = Path.GetFileNameWithoutExtension(exe);
-        return Process.GetProcessesByName(n).Where(p => string.Equals(GameFinder.PathOf(p.Id), exe, StringComparison.OrdinalIgnoreCase)).ToList();
+        return Process.GetProcessesByName(n).Where(p => p.SessionId == Session && string.Equals(GameFinder.PathOf(p.Id), exe, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     static bool HasWindow(string exe) { return Running(exe).Any(p => { try { return p.MainWindowHandle != IntPtr.Zero; } catch { return false; } }); }
@@ -539,6 +551,8 @@ class Gaming
     {
         var ps = Running(exe);
         if (ps.Count == 0) return false;
+        // a normal program could not close an elevated one, so it must not get S50 to do it
+        if (Log.IsAdmin && ps.Any(p => Safe.IsElevated(p.Id))) { Log.Write("gaming mode: " + Path.GetFileName(exe) + " runs as administrator, left alone"); return false; }
         foreach (var p in ps) try { p.CloseMainWindow(); } catch { }
         for (int i = 0; i < 10 && HasWindow(exe); i++) Thread.Sleep(400);
         if (HasWindow(exe)) { Log.Write("gaming mode: " + Path.GetFileName(exe) + " kept its window open, left alone"); return false; }
@@ -552,8 +566,8 @@ class Gaming
     {
         try
         {
-            if (!File.Exists(exe) || Running(exe).Count > 0) return;
-            Process.Start(new ProcessStartInfo("explorer.exe", "\"" + exe + "\"") { UseShellExecute = false });
+            if (!MayClose(exe) || !File.Exists(exe) || Running(exe).Count > 0) return;
+            Safe.ShellOpen(exe);
             Log.Write("gaming mode: reopened " + Path.GetFileName(exe));
         }
         catch (Exception e) { Log.Write("gaming mode: reopen " + Path.GetFileName(exe) + ": " + e.Message); }
@@ -591,20 +605,15 @@ class Gaming
 
     public static List<object> Closable()
     {
-        string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
-        string self = System.Windows.Forms.Application.ExecutablePath;
-        int session = Process.GetCurrentProcess().SessionId;
         var s = GameSettings.Current;
         var ram = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in Process.GetProcesses())
             using (p)
                 try
                 {
-                    if (p.SessionId != session) continue;
-                    string exe = GameFinder.PathOf(p.Id), low = exe.ToLowerInvariant();
-                    if (exe == "" || exe.StartsWith(win, StringComparison.OrdinalIgnoreCase) || string.Equals(exe, self, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (low.Contains(@"\windowsapps\") || low.Contains("webview2")) continue;      // store apps can't be reopened by path
-                    if (Protect.Any(x => Path.GetFileName(low).Contains(x)) || low.Contains("bitdefender") || GameFinder.IsGame(exe, s)) continue;
+                    if (p.SessionId != Session) continue;
+                    string exe = GameFinder.PathOf(p.Id);
+                    if (exe == "" || !MayClose(exe) || GameFinder.IsGame(exe, s)) continue;
                     double cur; ram.TryGetValue(exe, out cur);
                     ram[exe] = cur + p.WorkingSet64 / 1048576.0;
                 }

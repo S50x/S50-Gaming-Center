@@ -2,6 +2,8 @@
 // Nothing installs until the user presses the button. Then the next Setup is downloaded, its SHA-256 is compared with the
 // one GitHub publishes, and it is run with a visible progress window. The Setup closes S50, installs and starts it again;
 // the app never replaces its own files.
+// The download goes into the program folder, which only administrators can write, so nothing can be put beside the Setup.
+// Without administrator rights, or outside Program Files, the button opens the release page instead.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -22,6 +24,9 @@ class Updater
     // changed by the tests only
     public string Api = "https://api.github.com/repos/", Site = "https://github.com/";
 
+    public string Folder;
+    public bool Allowed;
+
     readonly string repo, current;
     volatile Dictionary<string, object> status;
     string url, sha;
@@ -31,6 +36,7 @@ class Updater
     public Updater(string appRoot, string version)
     {
         current = version;
+        Folder = Path.Combine(appRoot, "update"); Allowed = Log.IsAdmin && Safe.InProgramFiles(appRoot);
         repo = Js.Str(Js.Load(Path.Combine(appRoot, "app", "update.json")), "repo") ?? "";
         if (!Regex.IsMatch(repo, @"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")) repo = "";
         Set(repo == "" ? "off" : "idle", null, null, null);
@@ -55,7 +61,7 @@ class Updater
             var rq = (HttpWebRequest)WebRequest.Create(Api + repo + "/releases/latest");
             rq.UserAgent = "S50-Gaming-Center"; rq.Accept = "application/vnd.github+json"; rq.Timeout = 15000; rq.ReadWriteTimeout = 30000;
             string body;
-            using (var rs = rq.GetResponse()) using (var s = new StreamReader(rs.GetResponseStream())) body = s.ReadToEnd();
+            using (var rs = rq.GetResponse()) body = Safe.ReadText(rs, 2 * 1024 * 1024);
             var d = App.Json.Deserialize<Dictionary<string, object>>(body);
             Version v; url = sha = null;
             string tag = (Js.Str(d, "tag_name") ?? "").TrimStart('v', 'V');
@@ -63,7 +69,7 @@ class Updater
             if (v <= Version.Parse(current)) { Set("ok", null, tag, null); return; }
             string name = "S50.Gaming.Center.Setup." + tag + ".exe", want = Site + repo + "/releases/download/v" + tag + "/" + name;
             foreach (var a in Js.List(d, "assets"))
-                if (Js.Str(a, "name") == name && Js.Str(a, "browser_download_url") == want && Regex.IsMatch(Js.Str(a, "digest") ?? "", "^sha256:[0-9a-fA-F]{64}$"))
+                if (Allowed && Js.Str(a, "name") == name && Js.Str(a, "browser_download_url") == want && Regex.IsMatch(Js.Str(a, "digest") ?? "", "^sha256:[0-9a-fA-F]{64}$"))
                 { sha = Js.Str(a, "digest").Substring(7); size = (long)(Js.Num(a, "size") ?? 0); url = want; }
             string notes = Js.Str(d, "body") ?? "";
             Set("newer", null, tag, notes.Length > 600 ? notes.Substring(0, 600) + "…" : notes);
@@ -80,9 +86,8 @@ class Updater
         finally { busy = 0; }
     }
 
-    static string Folder { get { return Path.Combine(Path.GetTempPath(), "S50-Update"); } }
     // the Setup of the last update is not needed once this version runs
-    public static void Cleanup() { try { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); } catch { } }
+    void Cleanup() { try { if (Allowed && Directory.Exists(Folder)) Directory.Delete(Folder, true); } catch { } }
 
     // true = the Setup is running and S50 should close
     public bool Install()
@@ -134,6 +139,6 @@ class Updater
     public void OpenPage()
     {
         string p = Page();
-        if (p != null) Process.Start(new ProcessStartInfo("explorer.exe", "\"" + p + "\"") { UseShellExecute = false });
+        if (p != null) Safe.ShellOpen(p);
     }
 }

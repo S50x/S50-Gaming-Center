@@ -1,7 +1,7 @@
 // S50 Gaming Center - what is remembered over time: game sessions, energy use, and the dust detector.
-//   %APPDATA%\S50GamingCenter\sessions\*.json   one report per game session
-//   %APPDATA%\S50GamingCenter\energy.json       watt-hours per day (CPU package + graphics card, not the whole PC)
-//   %APPDATA%\S50GamingCenter\cooling.json      cooling measurements per day
+//   %ProgramData%\S50GamingCenter\sessions\*.json   one report per game session
+//   %ProgramData%\S50GamingCenter\energy.json       watt-hours per day (CPU package + graphics card, not the whole PC)
+//   %ProgramData%\S50GamingCenter\cooling.json      cooling measurements per day
 using System;
 using System.Collections;
 using System.Collections.Generic;

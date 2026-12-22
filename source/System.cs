@@ -255,7 +255,7 @@ static class NvidiaDriver
             var rq = (HttpWebRequest)WebRequest.Create(Url);
             rq.Timeout = rq.ReadWriteTimeout = 15000; rq.UserAgent = "Mozilla/5.0";
             string body;
-            using (var rs = rq.GetResponse()) using (var r = new StreamReader(rs.GetResponseStream())) body = r.ReadToEnd();
+            using (var rs = rq.GetResponse()) body = Safe.ReadText(rs, 2 * 1024 * 1024);
             Parse(body, o);
         }
         catch (Exception e) { o["error"] = e.Message; Log.Write("nvidia driver check: " + e.Message); }
@@ -281,7 +281,7 @@ static class NvidiaDriver
     public static void OpenPage(Dictionary<string, object> driver)
     {
         string p = Js.Str(driver, "page");
-        if (IsNvidia(p)) Process.Start(new ProcessStartInfo("explorer.exe", "\"" + p + "\"") { UseShellExecute = false });
+        if (IsNvidia(p)) Safe.ShellOpen(new Uri(p).AbsoluteUri);
     }
-    public static void OpenCleanup() { Process.Start(new ProcessStartInfo("explorer.exe", "ms-settings:storagesense") { UseShellExecute = false }); }
+    public static void OpenCleanup() { Safe.ShellOpen("ms-settings:storagesense"); }
 }

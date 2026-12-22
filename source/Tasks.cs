@@ -3,6 +3,8 @@
 //   S50GamingCenter\Launch  - no trigger; a normal (non-admin) launch runs this and exits -> app opens elevated
 //   S50GamingCenter\Startup - at sign-in, elevated, starts in the tray
 // Creating/deleting needs admin, so only the elevated app touches them.
+// They start S50 elevated without asking, so they may only point into Program Files, where a normal program can not
+// swap the exe. A copy anywhere else gets no task, and a task left by an older version that points elsewhere is removed.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -20,7 +22,7 @@ static class Tasks
     {
         try
         {
-            var psi = new ProcessStartInfo("schtasks.exe", args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            var psi = new ProcessStartInfo(Safe.System32("schtasks.exe"), args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
             using (var p = Process.Start(psi))
             {
                 p.StandardOutput.ReadToEnd(); string err = p.StandardError.ReadToEnd();
@@ -35,38 +37,52 @@ static class Tasks
     public static bool Exists(string name) { return Schtasks("/Query /TN \"" + name + "\"") == 0; }
     public static bool Run(string name) { return Schtasks("/Run /TN \"" + name + "\"") == 0; }
 
-    public static void EnsureLauncher()
+    static void Delete(string name) { if (Exists(name)) Schtasks("/Delete /TN \"" + name + "\" /F"); }
+
+    public static void Ensure()
     {
-        // recreate when missing or when the exe moved (the XML holds the path)
-        if (Exists(LaunchName) && Schtasks("/Query /TN \"" + LaunchName + "\" /XML") == 0 && PathMatches(LaunchName)) return;
-        Create(LaunchName, "", "--open");
+        bool here = Safe.InProgramFiles(Application.ExecutablePath);
+        string launch = Target(LaunchName), startup = Target(StartupName);
+        foreach (var t in new[] { new[] { LaunchName, launch }, new[] { StartupName, startup } })
+            if (t[1] != null && !Safe.InProgramFiles(t[1])) { Log.Write("task removed, it pointed to " + t[1]); Delete(t[0]); }
+        if (!here) return;
+        if (!Same(launch)) Create(LaunchName, "", "--open");
+        if (startup != null && !Same(startup)) SetStartup(true);
     }
+
+    static bool Same(string path) { return string.Equals(path, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase); }
 
     public static void SetStartup(bool on)
     {
         if (on) Create(StartupName, "<LogonTrigger><UserId>" + SecurityElement.Escape(User) + "</UserId><Delay>PT5S</Delay></LogonTrigger>", "--tray");
-        else if (Exists(StartupName)) Schtasks("/Delete /TN \"" + StartupName + "\" /F");
+        else Delete(StartupName);
     }
 
     static string User { get { return WindowsIdentity.GetCurrent().Name; } }
 
-    static bool PathMatches(string name)
+    // the program a task starts; null = no such task
+    static string Target(string name)
     {
         try
         {
-            var psi = new ProcessStartInfo("schtasks.exe", "/Query /TN \"" + name + "\" /XML") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
+            var psi = new ProcessStartInfo(Safe.System32("schtasks.exe"), "/Query /TN \"" + name + "\" /XML") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
             using (var p = Process.Start(psi))
             {
                 string xml = p.StandardOutput.ReadToEnd(); p.WaitForExit(15000);
-                return xml.IndexOf(SecurityElement.Escape(Application.ExecutablePath), StringComparison.OrdinalIgnoreCase) >= 0;
+                if (p.ExitCode != 0) return null;
+                var d = new System.Xml.XmlDocument { XmlResolver = null };
+                d.LoadXml(xml.Substring(xml.IndexOf("<Task")));
+                var c = d.GetElementsByTagName("Command");
+                return c.Count == 1 ? c[0].InnerText.Trim('"') : "?";
             }
         }
-        catch { return false; }
+        catch { return "?"; }
     }
 
     static void Create(string name, string trigger, string args)
     {
         string exe = Application.ExecutablePath;
+        if (!Safe.InProgramFiles(exe)) { Log.Write("no task for a copy outside Program Files"); return; }
         string xml =
             "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
             "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">" +
@@ -80,7 +96,7 @@ static class Tasks
             "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>5</Priority></Settings>" +
             "<Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(exe) + "</Command>" +
             "<Arguments>" + args + "</Arguments><WorkingDirectory>" + SecurityElement.Escape(Path.GetDirectoryName(exe)) + "</WorkingDirectory></Exec></Actions></Task>";
-        string f = Path.Combine(Path.GetTempPath(), "s50-task-" + Guid.NewGuid().ToString("N") + ".xml");
+        string f = Path.Combine(Safe.Data, "s50-task-" + Guid.NewGuid().ToString("N") + ".xml");
         try
         {
             File.WriteAllText(f, xml, Encoding.Unicode);

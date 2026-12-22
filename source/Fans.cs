@@ -35,13 +35,13 @@ class FanSettings
         if (f.TryGetValue("preset", out v) && v is string) s.Preset = (string)v;
         if (f.TryGetValue("channels", out v) && v is Dictionary<string, object>)
             foreach (var kv in (Dictionary<string, object>)v)
-                if (kv.Value is Dictionary<string, object>) s.Channels[kv.Key] = (Dictionary<string, object>)kv.Value;
+                if (kv.Value is Dictionary<string, object>) s.Channels[kv.Key] = new Dictionary<string, object>((Dictionary<string, object>)kv.Value);   // a copy: the page changes the original
         if (f.TryGetValue("silent", out v) && v is Dictionary<string, object>)
         {
             var q = (Dictionary<string, object>)v;
             if (q.TryGetValue("idle", out v) && v is bool) s.IdleSilent = (bool)v;
             if (q.TryGetValue("night", out v) && v is bool) s.NightSilent = (bool)v;
-            if (q.TryGetValue("idleMin", out v) && v != null) s.IdleMinutes = Math.Max(1, Math.Min(120, Convert.ToInt32(v)));
+            s.IdleMinutes = (int)Math.Max(1, Math.Min(120, Js.Num(q, "idleMin") ?? 10));
             if (q.TryGetValue("from", out v) && v is string) s.NightFrom = (string)v;
             if (q.TryGetValue("to", out v) && v is string) s.NightTo = (string)v;
         }
@@ -97,8 +97,9 @@ class FanEngine
             {
                 var pe = p as IEnumerable;
                 if (pe == null) continue;
-                var xy = pe.Cast<object>().Select(Convert.ToDouble).ToArray();
-                if (xy.Length == 2) list.Add(new[] { Math.Max(20, Math.Min(100, xy[0])), Math.Max(0, Math.Min(100, xy[1])) });
+                double[] xy;
+                try { xy = pe.Cast<object>().Select(Convert.ToDouble).ToArray(); } catch { return null; }
+                if (xy.Length == 2 && !xy.Any(double.IsNaN)) list.Add(new[] { Math.Max(20, Math.Min(100, xy[0])), Math.Max(0, Math.Min(100, xy[1])) });
             }
         list.Sort((a, b) => a[0].CompareTo(b[0]));
         return list.Count >= 2 ? list.ToArray() : null;
@@ -211,7 +212,7 @@ class FanEngine
     }
 
     static string Str(Dictionary<string, object> d, string k, string def) { object v; return d != null && d.TryGetValue(k, out v) && v is string ? (string)v : def; }
-    static double Num(Dictionary<string, object> d, string k, double def) { object v; try { return d != null && d.TryGetValue(k, out v) && v != null ? Convert.ToDouble(v) : def; } catch { return def; } }
+    static double Num(Dictionary<string, object> d, string k, double def) { double v = Js.Num(d, k) ?? def; return double.IsNaN(v) ? def : v; }
 }
 
 // Auto silent mode: idle (no mouse/keyboard for N minutes and the PC not busy) or a night window (unless gaming).

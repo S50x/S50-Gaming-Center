@@ -102,7 +102,7 @@ function renderStorage(s){
   const key=lang+(games?games.length:-1);if(key===gamesKey)return;gamesKey=key;
   if(!games)return;
   const top=games.length?games[0].gb:1;
-  $('gamesList').innerHTML=games.length?games.slice(0,20).map(g=>`<div class="gsz"><span class="nm">${esc(g.name)}<small class="dim">${g.store} · ${g.drive}${g.store==='Steam'?' · '+(g.played>86400?t('played')+' '+new Date(g.played*1000).toLocaleDateString(loc(),{day:'numeric',month:'short',year:'numeric'}):t('never')):''}</small></span><div class="bar"><i style="width:${g.gb/top*100}%;background:var(--msi)"></i></div><b>${ltr(num(g.gb,1)+' GB')}</b></div>`).join(''):`<div class="dim">${t('noGames')}</div>`;
+  $('gamesList').innerHTML=games.length?games.slice(0,20).map(g=>`<div class="gsz"><span class="nm">${esc(g.name)}<small class="dim">${esc(g.store)} · ${esc(g.drive)}${g.store==='Steam'?' · '+(g.played>86400?t('played')+' '+new Date(g.played*1000).toLocaleDateString(loc(),{day:'numeric',month:'short',year:'numeric'}):t('never')):''}</small></span><div class="bar"><i style="width:${g.gb/top*100}%;background:var(--msi)"></i></div><b>${ltr(num(g.gb,1)+' GB')}</b></div>`).join(''):`<div class="dim">${t('noGames')}</div>`;
 }
 $('btnClean').onclick=()=>send({cmd:'cleanup'});
 
@@ -118,15 +118,15 @@ function renderSessions(){
   const wk=sess.filter(s=>Date.now()-new Date(s.start)<7*864e5),by={};sess.forEach(s=>by[s.name]=(by[s.name]||0)+s.secs);
   const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
   $('sTiles').innerHTML=tile(t('sWeek'),dur(wk.reduce((a,s)=>a+s.secs,0)))+tile(t('sCount'),num(sess.length))+tile(t('sMost'),`<span dir="auto" style="font-size:16px">${esc(top[0])}</span>`,dur(top[1]));
-  $('sRows').innerHTML=sess.map(s=>`<tr tabindex="0" data-id="${esc(s.id)}"><td><span dir="auto">${esc(s.name)}</span></td><td>${when(s.start)}</td><td>${dur(s.secs)}</td><td class="n">${s.fps??'—'}</td><td class="n">${s.low??'—'}</td><td class="n">${s.gpuT?s.gpuT.max+'°':'—'}</td></tr>`).join('');
+  $('sRows').innerHTML=sess.map(s=>`<tr tabindex="0" data-id="${esc(s.id)}"><td><span dir="auto">${esc(s.name)}</span></td><td>${when(s.start)}</td><td>${dur(s.secs)}</td><td class="n">${esc(s.fps??'—')}</td><td class="n">${esc(s.low??'—')}</td><td class="n">${s.gpuT?esc(s.gpuT.max)+'°':'—'}</td></tr>`).join('');
   $('sRows').querySelectorAll('tr').forEach(r=>{r.onclick=()=>send({cmd:'session',v:r.dataset.id});r.onkeydown=e=>{if(e.key==='Enter')r.onclick()}});
 }
 function renderSession(s){
-  const prev=(sess||[]).find(x=>x.name===s.name&&x.start<s.start),pair=(o,u)=>o?ltr(o.avg+u)+` <small class="dim">${t('maxT')} ${ltr(o.max+u)}</small>`:'—';
+  const prev=(sess||[]).find(x=>x.name===s.name&&x.start<s.start),pair=(o,u)=>o?ltr(esc(o.avg+u))+` <small class="dim">${t('maxT')} ${ltr(esc(o.max+u))}</small>`:'—';
   const diff=(a,b,less,u='')=>{if(!prev||a==null||b==null)return '';const d=a-b;if(!d)return t('sameLast');const good=less?d<0:d>0;return `<span style="color:${good?'var(--good)':'var(--warn)'}">${ltr((d>0?'+':'−')+Math.abs(d)+u)}</span> ${t('vsLast')}`};
   $('sName').textContent=s.name;$('sWhen').textContent=when(s.start);
   $('sFirst').textContent=prev?'':t('firstTime');
-  $('sStats').innerHTML=tile(t('avgFps'),s.fps??'—',s.fps==null?t('noFps'):diff(s.fps,prev&&prev.fps))+tile(t('low1'),s.low??'—',diff(s.low,prev&&prev.low))+tile(t('length'),dur(s.secs))
+  $('sStats').innerHTML=tile(t('avgFps'),esc(s.fps??'—'),s.fps==null?t('noFps'):diff(s.fps,prev&&prev.fps))+tile(t('low1'),esc(s.low??'—'),diff(s.low,prev&&prev.low))+tile(t('length'),dur(s.secs))
     +tile(t('cpuS')+' · '+t('temp'),pair(s.cpuT,'°'),diff(s.cpuT&&s.cpuT.avg,prev&&prev.cpuT&&prev.cpuT.avg,1,'°'))+tile(t('gpuS')+' · '+t('temp'),pair(s.gpuT,'°'),diff(s.gpuT&&s.gpuT.avg,prev&&prev.gpuT&&prev.gpuT.avg,1,'°'))+tile(t('energyU'),ltr(num(s.wh/1000,2)+' kWh'))
     +tile(t('cpuS')+' · '+t('loads'),pair(s.cpuL,'%'))+tile(t('gpuS')+' · '+t('loads'),pair(s.gpuL,'%'))+tile(t('gpuS')+' · '+t('watts'),pair(s.gpuW,' W'));
   const L=s.limits||{},sum=(L.gpu||0)+(L.cpu||0)+(L.cap||0),col={gpu:C_GPU,cpu:C_CPU,cap:'#8d96a3'};

@@ -5,7 +5,7 @@ A gaming control center for this PC (Ryzen 7 9800X3D · RTX 4070 Ti SUPER · MSI
 NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O), tray icon.
 
 ## Run
-`S50 Gaming Center.exe` (`--tray` starts it hidden in the tray). Settings: `%APPDATA%\S50GamingCenter\config.json`.
+`S50 Gaming Center.exe` (`--tray` starts it hidden in the tray). Settings: `%ProgramData%\S50GamingCenter\config.json`.
 
 ## Build
 `powershell -ExecutionPolicy Bypass -File source\build.ps1` — uses the C# compiler that ships with Windows
@@ -21,7 +21,7 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 | Drive health, temperature, life, data written | Windows Storage (WMI) + the NVMe health log, read only |
 | Game sizes | Steam `appmanifest` and Epic `.item` files |
 | Newest NVIDIA driver | NVIDIA's driver search, once a day (can be turned off) |
-| CPU temp/power, board fans | `app\lib\LibreHardwareMonitorLib.dll` 0.9.6 (MPL-2.0) + PawnIO driver; needs admin. Log: `%APPDATA%\S50GamingCenter\log.txt` |
+| CPU temp/power, board fans | `app\lib\LibreHardwareMonitorLib.dll` 0.9.6 (MPL-2.0) + PawnIO driver; needs admin. Log: `%ProgramData%\S50GamingCenter\log.txt` |
 
 ## Layout
 | Path | |
@@ -50,10 +50,10 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 
 ## Updating without a UAC prompt
 ```powershell
-& '.\S50 Gaming Center.exe' --quit; powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\S50 Gaming Center.exe'
+powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\S50 Gaming Center.exe'
 ```
 
-## What is saved (`%APPDATA%\S50GamingCenter`)
+## What is saved (`%ProgramData%\S50GamingCenter`)
 - `sessions\*.json`: one report per game of 2 minutes or more. The 1 % low there is the 99th percentile over the whole session; the live one is the mean of the slowest 1 % of the last minute.
 - `energy.json`: watt-hours per day, CPU package + graphics card only (not the whole PC).
 - `cooling.json`: dust detector. Under a steady load for 3 minutes it stores `(chip - board temperature) / watts * sqrt(fan)`; the first 5 days are the reference, the last 3 are compared with it. 5 degrees = weaker, 8 = clean it.
@@ -70,7 +70,14 @@ installs the new version and opens it again.
 
 ## Installing
 Download `S50.Gaming.Center.Setup.<version>.exe` from the newest release and run it. Remove it from Windows Settings > Apps.
-Settings and sessions are in `%APPDATA%\S50GamingCenter` and stay after an update or removal.
+Settings and sessions are in `%ProgramData%\S50GamingCenter` and stay after an update or removal.
+
+## Security
+S50 runs as administrator, so nothing a normal program can change may steer it (`source\Safe.cs`):
+- its data is in `%ProgramData%\S50GamingCenter`, writable by administrators only (without admin rights: `%APPDATA%`)
+- the no-prompt start task only exists for the copy the Setup puts in Program Files
+- the page may only load S50's own files, and only that page can give commands
+- an update must match the SHA-256 on GitHub and is downloaded into the program folder
 
 ## Notes
 - Lighting is left to MSI Center (Mystic Light); S50 doesn't touch RGB (removed in 0.4.0).

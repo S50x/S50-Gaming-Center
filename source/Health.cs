@@ -1,7 +1,7 @@
 // S50 Gaming Center - alerts, and the one-second loop that feeds energy, dust and alerts.
 //   critical (sound + red overlay tile): CPU / GPU too hot, CPU fan or pump stopped
 //   notices: drive nearly full / failing / hot, cooling got worse (dust), new NVIDIA driver
-// History is in %APPDATA%\S50GamingCenter\alerts.json, which is also what stops the same alert repeating after a restart.
+// History is in %ProgramData%\S50GamingCenter\alerts.json, which is also what stops the same alert repeating after a restart.
 using System;
 using System.Collections;
 using System.Collections.Generic;

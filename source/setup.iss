@@ -1,4 +1,4 @@
-﻿; S50 Gaming Center - the Setup (Inno Setup 6). Built by source\release.ps1, which passes /DVersion=x.y.z
+; S50 Gaming Center - the Setup (Inno Setup 6). Built by source\release.ps1, which passes /DVersion=x.y.z
 ; The app updates itself by downloading the next Setup and running it with /SILENT (progress window, no questions).
 #ifndef Version
   #error pass /DVersion=x.y.z
@@ -14,7 +14,9 @@ AppPublisherURL=https://github.com/S50x/S50-Gaming-Center
 VersionInfoVersion={#Version}
 DefaultDirName={autopf}\S50 Gaming Center
 DisableProgramGroupPage=yes
-DisableDirPage=auto
+; always Program Files: S50 starts elevated without a prompt, so its folder must not be writable by normal programs
+DisableDirPage=yes
+UsePreviousAppDir=no
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -61,18 +63,21 @@ Name: "{autodesktop}\S50 Gaming Center"; Filename: "{app}\{#Exe}"; Tasks: deskto
 [Run]
 Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,S50 Gaming Center}"; Flags: nowait postinstall
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\update"
+
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""S50GamingCenter\Launch"" /F"; Flags: runhidden; RunOnceId: "DelLaunch"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""S50GamingCenter\Startup"" /F"; Flags: runhidden; RunOnceId: "DelStartup"
 
 [Code]
-// S50 closes itself when quit.flag appears (it gives the fans back to the BIOS first). Never killed.
+// S50 closes itself on this message (it gives the fans back to the BIOS first). Never killed.
 function CloseS50(): Boolean;
 var i: Integer;
 begin
   if CheckForMutexes('S50GamingCenter.Single') then
   begin
-    SaveStringToFile(ExpandConstant('{userappdata}\S50GamingCenter\quit.flag'), 'quit', False);
+    PostBroadcastMessage(RegisterWindowMessage('S50GamingCenter.Quit'), 0, 0);
     for i := 1 to 60 do
     begin
       if not CheckForMutexes('S50GamingCenter.Single') then Break;

@@ -56,6 +56,7 @@ class Sensors
 
     void FastLoop()
     {
+        int failed = 0;
         while (running)
         {
             try
@@ -93,8 +94,13 @@ class Sensors
                 d["lhmError"] = lhm.Error;
                 d["time"] = DateTime.Now.ToString("HH:mm");
                 lock (Lock) Snapshot = d;
+                failed = 0;
             }
-            catch (Exception e) { Trace.WriteLine(e); }
+            catch (Exception e)
+            {
+                // never leave the fans at an old speed while nothing watches the temperature
+                if (++failed == 5) { Log.Write("sensors: " + e.Message); try { fans.ReleaseAll(); } catch { } }
+            }
             Thread.Sleep(1000);
         }
     }
@@ -544,7 +550,7 @@ class Lhm
     }
 }
 
-// small log next to the config: %APPDATA%\S50GamingCenter\log.txt (kept under ~200 KB)
+// small log next to the config: log.txt in Safe.Data (kept under ~200 KB)
 static class Log
 {
     static readonly object gate = new object();
@@ -556,7 +562,7 @@ static class Log
         {
             lock (gate)
             {
-                string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "S50GamingCenter", "log.txt");
+                string f = Path.Combine(Safe.Data, "log.txt");
                 if (File.Exists(f) && new FileInfo(f).Length > 200 * 1024) File.Delete(f);
                 File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg + "\r\n");
             }
