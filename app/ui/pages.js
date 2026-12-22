@@ -72,7 +72,7 @@ let power=null,liveW=[],lastBars='';
 function openPower(){send({cmd:'power'});lastBars='';if(state)renderPower(state)}
 function renderPower(s,tick){
   const c=s.cpu||{},g=s.gpu||{};
-  $('pwTiles').innerHTML=tile(t('total'),ltr(num((c.power||0)+(g.power||0))+' W'))+tile(t('cpuS'),c.power!=null?ltr(c.power+' W'):'—')+tile(t('gpuS'),g.power!=null?ltr(g.power+' / '+(g.powerLimit||'—')+' W'):'—');
+  put($('pwTiles'),tile(t('total'),ltr(num((c.power||0)+(g.power||0))+' W'))+tile(t('cpuS'),c.power!=null?ltr(c.power+' W'):'—')+tile(t('gpuS'),g.power!=null?ltr(g.power+' / '+(g.powerLimit||'—')+' W'):'—'));
   if(!power)return;
   if(tick){liveW.push([c.power||0,g.power||0]);if(liveW.length>300)liveW.shift()}
   if(!$('pwChart').matches(':hover'))lineChart($('pwChart'),[{name:t('cpuS'),color:C_CPU,vals:liveW.map(x=>x[0])},{name:t('gpuS'),color:C_GPU,vals:liveW.map(x=>x[1])}],{unit:' W',h:150,x:i=>{const a=liveW.length-1-i;return '-'+Math.floor(a/60)+':'+String(a%60).padStart(2,'0')}});
@@ -94,11 +94,11 @@ let games=null,gamesKey='';
 function openStorage(){send({cmd:'games'});gamesKey='';if(state)renderStorage(state)}
 function renderStorage(s){
   const list=s.drives,io=Object.fromEntries((s.io||[]).map(x=>[x.n,x]));
-  $('drives').innerHTML=!list?`<div class="card dim">${t('drvReading')}</div>`:list.map(d=>{
+  put($('drives'),!list?`<div class="card dim">${t('drvReading')}</div>`:list.map(d=>{
     const bad=d.health===1||d.health===2||(d.life!=null&&d.life<=10),q=io[d.n]||{},r=rate(q.r||0),w=rate(q.w||0),na=`<span class="dim" style="font-size:12px">${t('noData')}</span>`;
     return `<div class="card"><h2>${esc(d.name)}<small>${ltr([d.bus,d.kind,d.size>=1000?num(d.size/1000,1)+' TB':d.size+' GB'].filter(Boolean).join(' · '))}</small><span class="pill ${bad?'bad':d.health===0?'ok':''}" style="margin-inline-start:auto">${d.health===0&&bad?t('dh')[1]:t('dh')[d.health]||t('dhU')}</span></h2>
      <div class="tiles">${tile(t('dTemp'),d.temp!=null?`<span style="color:${d.temp>=70?'var(--bad)':d.temp>=60?'var(--warn)':''}">${ltr(num(d.temp)+'°')}</span>`:na)}${tile(t('dLife'),d.life!=null?ltr(num(d.life)+'%'):na)}${tile(t('dHours'),d.hours!=null?num(d.hours):na)}${tile(t('dWritten'),d.written!=null?ltr(num(d.written,1)+' TB'):na)}${tile(t('dRead'),ltr(r.join(' ')))}${tile(t('dWrite'),ltr(w.join(' ')))}</div>
-     ${(d.vols||[]).map(v=>{const u=v.total-v.free,low=v.free<15||v.free<v.total*.05;return `<div class="disk"><span class="l">${v.l}</span><div class="dbar"><i style="width:${v.total?u/v.total*100:0}%;${low?'background:rgba(255,77,85,.75)':''}"></i><span>${ltr(gb(u)+' / '+gb(v.total))}</span><em>${ltr(gb(v.free))} ${t('free')}</em></div></div>`}).join('')}</div>`}).join('');
+     ${(d.vols||[]).map(v=>{const u=v.total-v.free,low=v.free<15||v.free<v.total*.05;return `<div class="disk"><span class="l">${v.l}</span><div class="dbar"><i style="width:${v.total?u/v.total*100:0}%;${low?'background:rgba(255,77,85,.75)':''}"></i><span>${ltr(gb(u)+' / '+gb(v.total))}</span><em>${ltr(gb(v.free))} ${t('free')}</em></div></div>`}).join('')}</div>`}).join(''));
   const key=lang+(games?games.length:-1);if(key===gamesKey)return;gamesKey=key;
   if(!games)return;
   const top=games.length?games[0].gb:1;

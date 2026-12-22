@@ -50,7 +50,8 @@ button,select,input{font:inherit;color:inherit}
 .gauge text{font-family:inherit}
 .bars .row{margin-bottom:10px}
 .bar{height:6px;background:var(--track);overflow:hidden}
-.bar i{display:block;height:100%;width:0;transition:width .6s ease}
+/* live bars do not animate: values change every second, and on a 280 Hz screen that redrew the window 168 times a second */
+.bar i{display:block;height:100%;width:0}
 .kv{display:flex;justify-content:space-between;color:var(--text-2);margin-top:3px;font-size:12.5px}
 .kv b{color:var(--text);font-weight:500}
 .dim{color:var(--muted)}
@@ -61,7 +62,7 @@ button,select,input{font:inherit;color:inherit}
 .disk{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;margin-top:8px}
 .disk .l{color:var(--text-2);font-size:14px}
 .dbar{position:relative;height:22px;background:var(--track)}
-.dbar i{position:absolute;inset-block:0;inset-inline-start:0;background:rgba(200,16,46,.55);transition:width .6s}
+.dbar i{position:absolute;inset-block:0;inset-inline-start:0;background:rgba(200,16,46,.55)}
 .dbar span{position:relative;padding-inline-start:8px;line-height:22px;font-size:11.5px;font-weight:600}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 th,td{padding:7px 10px;text-align:start;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -112,8 +113,8 @@ input[type=range]{accent-color:var(--msi);width:180px}
 .chHead .nm b{display:block;font-weight:500}.chHead .nm small{color:var(--muted)}
 .rpm{font-size:18px;unicode-bidi:isolate;direction:ltr;text-align:start}.rpm span{font-size:11px;color:var(--muted)}
 .pctbar{position:relative;height:8px;background:var(--track)}
-.pctbar i{position:absolute;inset-block:0;inset-inline-start:0;transition:width .6s}
-.pctbar em{position:absolute;top:-3px;width:2px;height:14px;background:#fff;opacity:.6;transition:inset-inline-start .6s}
+.pctbar i{position:absolute;inset-block:0;inset-inline-start:0}
+.pctbar em{position:absolute;top:-3px;width:2px;height:14px;background:#fff;opacity:.6}
 .chBody{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:10px;padding-inline-start:4px}
 .curve{background:rgba(0,0,0,.25);border:1px solid var(--line);touch-action:none;cursor:crosshair}
 .curve circle{cursor:grab}

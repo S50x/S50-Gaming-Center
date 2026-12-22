@@ -80,6 +80,9 @@ const $=id=>document.getElementById(id);
 let lang='en',page='dash',cfg=null,state=null,sortKey='cpu';
 const send=o=>window.chrome&&chrome.webview&&chrome.webview.postMessage(JSON.stringify(o));
 const t=k=>T[lang][k]??k;
+// live values: touch the page only when something changed, so the window is not redrawn for nothing
+const put=(el,html)=>{if(el._html!==html){el._html=html;el.innerHTML=html}};
+const txt=(id,v)=>{const e=$(id);v=String(v);if(e._txt!==v){e._txt=v;e.textContent=v}};
 
 // nav
 $('nav').innerHTML=PAGES.map(p=>`<button class="nav" data-p="${p}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[p]}</svg><span data-t="${p}"></span></button>`).join('');
@@ -100,43 +103,43 @@ document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>setLang(b.data
 
 // gauges: 270° arc
 function gauge(svg,pct,color,label,sub){const C=2*Math.PI*40,arc=C*.75,v=Math.max(0,Math.min(100,pct||0));
-  svg.innerHTML=`<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="7" stroke-dasharray="${arc} ${C}" transform="rotate(135 50 50)"/>
-  <circle cx="50" cy="50" r="40" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="${arc*v/100} ${C}" transform="rotate(135 50 50)" style="transition:stroke-dasharray .6s"/>
+  put(svg,`<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="7" stroke-dasharray="${arc} ${C}" transform="rotate(135 50 50)"/>
+  <circle cx="50" cy="50" r="40" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="${arc*v/100} ${C}" transform="rotate(135 50 50)"/>
   <text x="50" y="55" text-anchor="middle" fill="#fff" font-size="21" font-weight="300">${ltr(label)}</text>
-  <text x="50" y="82" text-anchor="middle" fill="#b4bac3" font-size="9.5">${ltr(sub)}</text>`}
+  <text x="50" y="82" text-anchor="middle" fill="#b4bac3" font-size="9.5">${ltr(sub)}</text>`)}
 const ltr=s=>/\d/.test(s)?'⁦'+s+'⁩':s;   // isolate numbers so "12.9 / 31 GB" keeps its order in RTL
 const pctOf=(v,max)=>v==null?0:Math.min(100,v/max*100);
-function setBar(id,p){$(id).style.width=Math.max(0,Math.min(100,p||0))+'%'}
+function setBar(id,p){const e=$(id),w=Math.round(Math.max(0,Math.min(100,p||0)))+'%';if(e._w!==w){e._w=w;e.style.width=w}}
 const tCol=v=>v==null?'':v>=85?'var(--bad)':v>=70?'var(--warn)':'';
 function rate(b){if(b>=1048576)return[(b/1048576).toFixed(1),'MB/s'];if(b>=1024)return[Math.round(b/1024),'KB/s'];return[Math.round(b),'B/s']}
 function gb(v){return v>=1000?(v/1024).toFixed(1)+' TB':Math.round(v)+' GB'}
 
 function render(s){
   const c=s.cpu||{},g=s.gpu||{},r=s.ram||{},n=s.net||{};
-  $('cpuName').textContent=c.name||'';$('gpuName').textContent=g.name||'';
+  txt('cpuName',c.name||'');txt('gpuName',g.name||'');
   gauge($('gCpu'),c.load,'var(--amd)',Math.round(c.load||0)+'%',t('load'));
-  setBar('bCpuT',c.temp);$('vCpuT').textContent=c.temp!=null?c.temp+'°':'—';$('vCpuT').style.color=tCol(c.temp);
-  setBar('bCpuC',pctOf(c.clock,c.maxClock));$('vCpuC').textContent=c.clock?c.clock+' MHz':'—';
-  setBar('bCpuP',pctOf(c.power,162));$('vCpuP').textContent=c.power!=null?c.power+' W':'—';
-  setBar('bCpuF',pctOf(c.fan,2500));$('vCpuF').textContent=c.fan!=null?c.fan+' RPM':'—';
+  setBar('bCpuT',c.temp);txt('vCpuT',c.temp!=null?c.temp+'°':'—');$('vCpuT').style.color=tCol(c.temp);
+  setBar('bCpuC',pctOf(c.clock,c.maxClock));txt('vCpuC',c.clock?c.clock+' MHz':'—');
+  setBar('bCpuP',pctOf(c.power,162));txt('vCpuP',c.power!=null?c.power+' W':'—');
+  setBar('bCpuF',pctOf(c.fan,2500));txt('vCpuF',c.fan!=null?c.fan+' RPM':'—');
   gauge($('gGpu'),g.load,'var(--nv)',(g.load??0)+'%',t('load'));
-  setBar('bGpuT',g.temp);$('vGpuT').textContent=g.temp!=null?g.temp+'°':'—';$('vGpuT').style.color=tCol(g.temp);
-  setBar('bGpuC',pctOf(g.clock,g.maxClock));$('vGpuC').textContent=g.clock!=null?g.clock+' MHz':'—';
-  setBar('bGpuP',pctOf(g.power,g.powerLimit||285));$('vGpuP').textContent=g.power!=null?g.power+' / '+(g.powerLimit||'—')+' W':'—';
-  setBar('bGpuF',g.fan);$('vGpuF').textContent=g.fan!=null?g.fan+'%':'—';
+  setBar('bGpuT',g.temp);txt('vGpuT',g.temp!=null?g.temp+'°':'—');$('vGpuT').style.color=tCol(g.temp);
+  setBar('bGpuC',pctOf(g.clock,g.maxClock));txt('vGpuC',g.clock!=null?g.clock+' MHz':'—');
+  setBar('bGpuP',pctOf(g.power,g.powerLimit||285));txt('vGpuP',g.power!=null?g.power+' / '+(g.powerLimit||'—')+' W':'—');
+  setBar('bGpuF',g.fan);txt('vGpuF',g.fan!=null?g.fan+'%':'—');
   gauge($('gRam'),r.load,'var(--msi)',(r.load??0)+'%',(r.used??0)+' / '+Math.round(r.total||0)+' GB');
-  $('ramInfo').textContent=[r.type,r.speed?r.speed+' MT/s':''].filter(Boolean).join(' · ');
-  $('vVram').textContent=g.vramUsed!=null?g.vramUsed+' / '+g.vramTotal+' GB':'—';
-  const u=rate(n.up||0),d=rate(n.down||0);$('vUp').textContent=u[0];$('uUp').textContent=u[1];$('vDown').textContent=d[0];$('uDown').textContent=d[1];
-  $('vPing').textContent=n.ping>=0?n.ping+' ms':'—';
-  $('disks').innerHTML=(s.disks||[]).map(k=>`<div class="disk"><span class="l">${k.name}</span><div class="dbar"><i style="width:${k.used/k.total*100}%"></i><span>${gb(k.used)} / ${gb(k.total)}</span></div></div>`).join('');
+  txt('ramInfo',[r.type,r.speed?r.speed+' MT/s':''].filter(Boolean).join(' · '));
+  txt('vVram',g.vramUsed!=null?g.vramUsed+' / '+g.vramTotal+' GB':'—');
+  const u=rate(n.up||0),d=rate(n.down||0);txt('vUp',u[0]);txt('uUp',u[1]);txt('vDown',d[0]);txt('uDown',d[1]);
+  txt('vPing',n.ping>=0?n.ping+' ms':'—');
+  put($('disks'),(s.disks||[]).map(k=>`<div class="disk"><span class="l">${k.name}</span><div class="dbar"><i style="width:${k.used/k.total*100}%"></i><span>${gb(k.used)} / ${gb(k.total)}</span></div></div>`).join(''));
   const fans=(s.fans||[]).filter(f=>f.rpm>0);   // 0 RPM = empty header on the board
   $('fansCard').classList.toggle('hidden',!fans.length);
-  $('fans').innerHTML=fans.map(f=>`<div class="fan"><span class="dim">${esc(f.name)}</span><b>${f.rpm} <span class="dim" style="font-size:11px">RPM</span></b></div>`).join('');
-  $('srcName').textContent=s.hwSource||t('none');
+  put($('fans'),fans.map(f=>`<div class="fan"><span class="dim">${esc(f.name)}</span><b>${f.rpm} <span class="dim" style="font-size:11px">RPM</span></b></div>`).join(''));
+  txt('srcName',s.hwSource||t('none'));
   $('hwNotice').classList.toggle('hidden',!!s.hwSource);
   const ps=(s.procs||[]).slice().sort((a,b)=>b[sortKey]-a[sortKey]).slice(0,8);
-  $('procs').innerHTML=ps.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.cpu}%</td><td class="n">${p.gpu}%</td><td class="n">${p.ram>=1024?(p.ram/1024).toFixed(1)+' GB':p.ram+' MB'}</td></tr>`).join('');
+  put($('procs'),ps.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.cpu}%</td><td class="n">${p.gpu}%</td><td class="n">${p.ram>=1024?(p.ram/1024).toFixed(1)+' GB':p.ram+' MB'}</td></tr>`).join(''));
   document.querySelectorAll('th[data-sort]').forEach(h=>h.classList.toggle('sorted',h.dataset.sort===sortKey));
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -153,7 +156,7 @@ function renderFans(s){
   const fc=s.fanCtl||{},chans=fc.channels||[],showAll=$('showAll').checked;
   $('fanAdmin').classList.toggle('hidden',!!fc.admin);
   const preset=(fanCfg().preset)||fc.preset||'balanced';
-  $('presets').innerHTML=Object.entries(t('presets')).map(([k,[n,d]])=>`<button class="preset ${preset===k?'on':''}" data-k="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
+  put($('presets'),Object.entries(t('presets')).map(([k,[n,d]])=>`<button class="preset ${preset===k?'on':''}" data-k="${k}"><b>${n}</b><small>${d}</small></button>`).join(''));
   document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{cfg.fans=Object.assign(fanCfg(),{preset:b.dataset.k});fanSend({preset:b.dataset.k});renderFans(state)});
   const st=t('st'),pills=[];
   if(fc.emergency)pills.push(`<span class="pill bad">${st.emergency}</span>`);
@@ -162,9 +165,9 @@ function renderFans(s){
   if(!fc.available)pills.push(`<span class="pill">${st.none}</span>`);
   else if(preset==='bios')pills.push(`<span class="pill">${st.bios}</span>`);
   else pills.push(`<span class="pill ok">${st.active}</span>`);
-  $('fanStatus').innerHTML=pills.join('');
+  put($('fanStatus'),pills.join(''));
   const tp=Object.assign({cpu:(s.cpu||{}).temp,gpu:(s.gpu||{}).temp},fc.temps||{}),tn=t('tn');
-  $('fanTemps').innerHTML=['cpu','gpu','vrm','chipset','system'].map(k=>`<div><span class="dim">${tn[k]}</span><b style="color:${tCol(tp[k])}">${tp[k]!=null?Math.round(tp[k])+'°':'—'}</b></div>`).join('');
+  put($('fanTemps'),['cpu','gpu','vrm','chipset','system'].map(k=>`<div><span class="dim">${tn[k]}</span><b style="color:${tCol(tp[k])}">${tp[k]!=null?Math.round(tp[k])+'°':'—'}</b></div>`).join(''));
   const vis=chans.filter(c=>showAll||c.connected);
   const key=lang+'|'+showAll+'|'+vis.map(c=>c.id+':'+(chCfg(c.id).mode||c.mode)).join(',');
   if(key!==fanKey&&!dragging){fanKey=key;buildChannels(vis)}
@@ -210,7 +213,7 @@ function drawCurve(svg,c){const pts=curveOf(c.id),live=state&&state.fanCtl?((sta
   g+=`<path d="${path}" fill="none" stroke="var(--msi)" stroke-width="2.2"/>`;
   if(srcT!=null)g+=`<line x1="${CX(Math.min(100,Math.max(20,srcT)))}" y1="15" x2="${CX(Math.min(100,Math.max(20,srcT)))}" y2="150" stroke="var(--amd)" stroke-dasharray="3 3"/>`;
   g+=pts.map((p,i)=>`<circle data-i="${i}" cx="${CX(p[0])}" cy="${CY(p[1])}" r="6" fill="#fff" stroke="var(--msi)" stroke-width="2"/><text x="${CX(p[0])}" y="${CY(p[1])-10}" fill="#eef0f3" font-size="10" text-anchor="middle">${ltr(Math.round(p[0])+'° · '+Math.round(p[1])+'%')}</text>`).join('');
-  svg.innerHTML=g}
+  put(svg,g)}
 function curveDrag(svg,id,c){let i=-1;
   const pos=e=>{const r=svg.getBoundingClientRect();return[(e.clientX-r.left)*340/r.width,(e.clientY-r.top)*170/r.height]};
   svg.onpointerdown=e=>{const tg=e.target.closest('circle');if(!tg)return;i=+tg.dataset.i;dragging=true;svg.setPointerCapture(e.pointerId)};
