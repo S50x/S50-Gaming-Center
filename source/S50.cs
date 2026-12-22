@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.2";
+    public const string Version = "0.0.3";
     public static string Root, AppDir, ConfigPath, DataDir;
     public static Sensors Sensors;
     public static Dictionary<string, object> Config;
