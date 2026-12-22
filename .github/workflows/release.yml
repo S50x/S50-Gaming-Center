@@ -14,6 +14,14 @@ jobs:
       - name: Build and pack
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File source\release.ps1
+      - name: Test
+        shell: pwsh
+        run: pwsh -NoProfile -File source\test.ps1 -Launcher
+      - name: Test the Setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pwsh -NoProfile -File source\test-setup.ps1
       - name: Publish
         shell: pwsh
         env:

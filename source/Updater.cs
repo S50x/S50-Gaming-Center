@@ -1,6 +1,8 @@
 // S50 Gaming Center - looks for a newer version in the GitHub releases of the project named in app\update.json.
-// Nothing installs until the user presses the button. Then the next Setup is downloaded, its SHA-256 is compared with the
-// one GitHub publishes, and it is run with a visible progress window. The Setup closes S50, installs and starts it again;
+// A version only counts when updates\<version>.sig in the project approves its SHA-256 with the owner's key (UpdateKey.cs).
+// GitHub never has that key, so somebody who takes over the account can not send out an update.
+// Nothing installs until the user presses the button. Then the Setup is downloaded, its SHA-256 is compared with the
+// approved one, and it is run with a visible progress window. The Setup closes S50, installs and starts it again;
 // the app never replaces its own files.
 // The download goes into the program folder, which only administrators can write, so nothing can be put beside the Setup.
 // Without administrator rights, or outside Program Files, the button opens the release page instead.
@@ -22,7 +24,7 @@ using System.Threading;
 class Updater
 {
     // changed by the tests only
-    public string Api = "https://api.github.com/repos/", Site = "https://github.com/";
+    public string Api = "https://api.github.com/repos/", Site = "https://github.com/", Raw = "https://raw.githubusercontent.com/", Key = UpdateKey.Modulus;
 
     public string Folder;
     public bool Allowed;
@@ -58,19 +60,21 @@ class Updater
         {
             Cleanup();
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var rq = (HttpWebRequest)WebRequest.Create(Api + repo + "/releases/latest");
-            rq.UserAgent = "S50-Gaming-Center"; rq.Accept = "application/vnd.github+json"; rq.Timeout = 15000; rq.ReadWriteTimeout = 30000;
-            string body;
-            using (var rs = rq.GetResponse()) body = Safe.ReadText(rs, 2 * 1024 * 1024);
-            var d = App.Json.Deserialize<Dictionary<string, object>>(body);
+            var d = App.Json.Deserialize<Dictionary<string, object>>(Get(Api + repo + "/releases/latest", 2 * 1024 * 1024));
             Version v; url = sha = null;
             string tag = (Js.Str(d, "tag_name") ?? "").TrimStart('v', 'V');
             if (!Regex.IsMatch(tag, @"^\d+\.\d+\.\d+$") || !Version.TryParse(tag, out v)) throw new Exception("release tag is not a version");
             if (v <= Version.Parse(current)) { Set("ok", null, tag, null); return; }
             string name = "S50.Gaming.Center.Setup." + tag + ".exe", want = Site + repo + "/releases/download/v" + tag + "/" + name;
             foreach (var a in Js.List(d, "assets"))
-                if (Allowed && Js.Str(a, "name") == name && Js.Str(a, "browser_download_url") == want && Regex.IsMatch(Js.Str(a, "digest") ?? "", "^sha256:[0-9a-fA-F]{64}$"))
-                { sha = Js.Str(a, "digest").Substring(7); size = (long)(Js.Num(a, "size") ?? 0); url = want; }
+                if (Js.Str(a, "name") == name && Js.Str(a, "browser_download_url") == want && Regex.IsMatch(Js.Str(a, "digest") ?? "", "^sha256:[0-9a-fA-F]{64}$"))
+                { sha = Js.Str(a, "digest").Substring(7); size = (long)(Js.Num(a, "size") ?? 0); }
+            string sig = null;
+            try { sig = Get(Raw + repo + "/main/updates/" + tag + ".sig", 4096); }
+            catch (WebException e) { var r = e.Response as HttpWebResponse; if (r == null || r.StatusCode != HttpStatusCode.NotFound) throw; }
+            if (sha == null || sig == null) { Set("error", "not approved yet", null, null); Log.Write("update check: " + tag + " is not approved yet"); return; }
+            if (!Approved(tag, sha, sig, Key)) { sha = null; Set("error", "wrong signature", null, null); Log.Write("update check: the signature of " + tag + " is WRONG"); return; }
+            if (Allowed) url = want;
             string notes = Js.Str(d, "body") ?? "";
             Set("newer", null, tag, notes.Length > 600 ? notes.Substring(0, 600) + "…" : notes);
         }
@@ -84,6 +88,30 @@ class Updater
         }
         catch (Exception e) { Set("error", e.Message, null, null); Log.Write("update check: " + e.Message); }
         finally { busy = 0; }
+    }
+
+    static string Get(string address, int max)
+    {
+        var rq = (HttpWebRequest)WebRequest.Create(address);
+        rq.UserAgent = "S50-Gaming-Center"; rq.Accept = "application/vnd.github+json, */*"; rq.Timeout = 15000; rq.ReadWriteTimeout = 30000;
+        using (var rs = rq.GetResponse()) return Safe.ReadText(rs, max);
+    }
+
+    // The version is part of what is signed, so an old approved Setup can not be passed off as a new version.
+    public static bool Approved(string version, string sha256, string signature, string modulus)
+    {
+        try
+        {
+            byte[] m = Convert.FromBase64String(modulus);
+            if (m.Length < 384) return false;
+            using (var rsa = new RSACng())
+            {
+                rsa.ImportParameters(new RSAParameters { Modulus = m, Exponent = new byte[] { 1, 0, 1 } });
+                return rsa.VerifyData(System.Text.Encoding.ASCII.GetBytes("S50 Gaming Center\n" + version + "\n" + sha256.ToLowerInvariant()),
+                    Convert.FromBase64String(signature.Trim()), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            }
+        }
+        catch { return false; }
     }
 
     // the Setup of the last update is not needed once this version runs

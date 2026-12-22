@@ -28,6 +28,7 @@ static class Safe
     public static void Harden()
     {
         try { SetDefaultDllDirectories(0x1000); } catch { }      // application folder + System32, never PATH or the current folder
+        // The launcher has done this already. Again here, for a start without it:
         // a user's environment can point WebView2 at another browser and .NET at a profiler library
         foreach (string k in new System.Collections.ArrayList(Environment.GetEnvironmentVariables().Keys))
             if (k.StartsWith("WEBVIEW2_", StringComparison.OrdinalIgnoreCase) || k.StartsWith("COR_", StringComparison.OrdinalIgnoreCase) || k.StartsWith("COMPLUS_", StringComparison.OrdinalIgnoreCase))

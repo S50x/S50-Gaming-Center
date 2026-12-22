@@ -41,7 +41,7 @@ static class Tasks
 
     public static void Ensure()
     {
-        bool here = Safe.InProgramFiles(Application.ExecutablePath);
+        bool here = Safe.InProgramFiles(App.Exe) && File.Exists(App.Exe);
         string launch = Target(LaunchName), startup = Target(StartupName);
         foreach (var t in new[] { new[] { LaunchName, launch }, new[] { StartupName, startup } })
             if (t[1] != null && !Safe.InProgramFiles(t[1])) { Log.Write("task removed, it pointed to " + t[1]); Delete(t[0]); }
@@ -50,7 +50,7 @@ static class Tasks
         if (startup != null && !Same(startup)) SetStartup(true);
     }
 
-    static bool Same(string path) { return string.Equals(path, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase); }
+    static bool Same(string path) { return string.Equals(path, App.Exe, StringComparison.OrdinalIgnoreCase); }
 
     public static void SetStartup(bool on)
     {
@@ -81,8 +81,8 @@ static class Tasks
 
     static void Create(string name, string trigger, string args)
     {
-        string exe = Application.ExecutablePath;
-        if (!Safe.InProgramFiles(exe)) { Log.Write("no task for a copy outside Program Files"); return; }
+        string exe = App.Exe;
+        if (!Safe.InProgramFiles(exe) || !File.Exists(exe)) { Log.Write("no task for a copy outside Program Files"); return; }
         string xml =
             "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
             "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">" +

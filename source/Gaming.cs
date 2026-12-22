@@ -441,7 +441,7 @@ class Gaming
     {
         if (string.IsNullOrEmpty(p)) return;
         if (p.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase)) return;
-        if (string.Equals(p, System.Windows.Forms.Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) return;
+        if (App.IsSelf(p)) return;
         if (recent.Count > 0 && recent[0] == p) return;
         recent.Remove(p); recent.Insert(0, p);
         if (recent.Count > 6) recent.RemoveAt(6);
@@ -533,7 +533,7 @@ class Gaming
         if (exe.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return false;
         string low = exe.ToLowerInvariant(), file = Path.GetFileName(low);
         return low.EndsWith(".exe") && exe.IndexOf('"') < 0 && !low.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\")
-            && !string.Equals(exe, System.Windows.Forms.Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)
+            && !App.IsSelf(exe)
             && !low.Contains(@"\windowsapps\") && !low.Contains("webview2") && !low.Contains("bitdefender") && !Protect.Any(x => file.Contains(x));
     }
 

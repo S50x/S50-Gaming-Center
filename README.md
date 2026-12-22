@@ -9,7 +9,8 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 
 ## Build
 `powershell -ExecutionPolicy Bypass -File source\build.ps1` — uses the C# compiler that ships with Windows
-(.NET Framework 4.8), draws the S50 icon, and copies the WebView2 dlls next to the exe.
+(.NET Framework 4.8), draws the S50 icon and makes `app\S50.exe`, the program itself. `S50 Gaming Center.exe` is a small
+launcher in C and needs Microsoft C++; without it start `app\S50.exe` directly. `pwsh -File source\test.ps1` runs the tests.
 
 ## Where the readings come from
 | Reading | Source |
@@ -36,6 +37,9 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 | `source\History.cs` | session reports, energy per day, dust detector |
 | `source\Health.cs` | alerts, and the one-second loop behind energy, dust and alerts |
 | `source\Updater.cs` | checks the GitHub releases and runs the new Setup when asked |
+| `source\launcher.c` | `S50 Gaming Center.exe`: starts `app\S50.exe` with a clean environment |
+| `source\sign.ps1` | the update key: makes it once, approves each version |
+| `source\test.ps1` | security tests, also run by GitHub before every release |
 | `source\release.ps1` | builds the app and its Setup (`source\setup.iss`, Inno Setup 6) |
 | `source\Popup.cs` | the app's own corner notification (Windows toasts are off on this PC) |
 | `source\System.cs` | drives + health, installed game sizes, power plans, NVIDIA driver check |
@@ -50,7 +54,7 @@ NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O)
 
 ## Updating without a UAC prompt
 ```powershell
-powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\S50 Gaming Center.exe'
+powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\app\S50.exe'
 ```
 
 ## What is saved (`%ProgramData%\S50GamingCenter`)
@@ -62,10 +66,11 @@ powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\S50 Gaming Cente
 ## Publishing an update
 1. Raise `App.Version` in `source\S50.cs` by one (0.0.1, 0.0.2, ...) and commit.
 2. Push a tag `v<version>`. GitHub builds the Setup and publishes the release (`.github\workflows\release.yml`).
-   The tag message becomes the notes shown in the app. `source\release.ps1` builds the same Setup on this PC.
+   The tag message becomes the notes shown in the app. GitHub also runs the tests first.
+3. Approve it: `pwsh -File source\sign.ps1 sign <version>` and type the passphrase. Until then S50 offers it to nobody.
 
 S50 looks at the project in `app\update.json` once a day and tells when a newer version is out. **Update now** downloads the
-new Setup from that project's release, compares its SHA-256 with the one GitHub publishes, and runs it. The Setup closes S50,
+new Setup from that project's release, compares its SHA-256 with the approved one, and runs it. The Setup closes S50,
 installs the new version and opens it again.
 
 ## Installing
@@ -77,7 +82,8 @@ S50 runs as administrator, so nothing a normal program can change may steer it (
 - its data is in `%ProgramData%\S50GamingCenter`, writable by administrators only (without admin rights: `%APPDATA%`)
 - the no-prompt start task only exists for the copy the Setup puts in Program Files
 - the page may only load S50's own files, and only that page can give commands
-- an update must match the SHA-256 on GitHub and is downloaded into the program folder
+- an update must be approved with the owner's key (`updates\<version>.sig`), which GitHub never has, and is downloaded into the program folder
+- the launcher keeps settings of the user from loading other libraries into the elevated program (.NET profilers)
 
 ## Notes
 - Lighting is left to MSI Center (Mystic Light); S50 doesn't touch RGB (removed in 0.4.0).

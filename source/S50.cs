@@ -12,8 +12,13 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.6";
-    public static string Root, AppDir, ConfigPath, DataDir;
+    public const string Version = "0.0.7";
+    // The program is app\S50.exe. "S50 Gaming Center.exe" above it starts it with a clean environment (launcher.c), so
+    // everything that starts S50 again must go through Exe.
+    public static readonly string Root = Path.GetDirectoryName(Path.GetDirectoryName(Application.ExecutablePath)) ?? "";
+    public static readonly string Exe = Path.Combine(Root, "S50 Gaming Center.exe");
+    public static bool IsSelf(string path) { return string.Equals(path, Exe, StringComparison.OrdinalIgnoreCase) || string.Equals(path, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase); }
+    public static string AppDir, ConfigPath, DataDir;
     public static Sensors Sensors;
     public static Dictionary<string, object> Config;
     public static Icon AppIcon;
@@ -50,7 +55,6 @@ static class App
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
-            Root = Path.GetDirectoryName(Application.ExecutablePath);
             AppDir = Path.Combine(Root, "app");
             string cfgDir;
             try { cfgDir = Safe.Data; Safe.ImportOldData(); }
@@ -96,7 +100,7 @@ static class App
     {
         try
         {
-            var psi = new System.Diagnostics.ProcessStartInfo(Application.ExecutablePath, "--restart") { UseShellExecute = true, Verb = "runas" };
+            var psi = new System.Diagnostics.ProcessStartInfo(File.Exists(Exe) ? Exe : Application.ExecutablePath, "--restart") { UseShellExecute = true, Verb = "runas" };
             System.Diagnostics.Process.Start(psi);
             TrayHost.Current.Quit();
         }
