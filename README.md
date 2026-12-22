@@ -1,0 +1,73 @@
+# S50 Gaming Center
+
+A gaming control center for this PC (Ryzen 7 9800X3D · RTX 4070 Ti SUPER · MSI PRO X870-P), based on the idea of
+[RX16 Control Center](https://github.com/S50x/RX16-Control-Center). Glass (acrylic) window, side menu,
+NZXT-style dashboard, Arabic / English with RTL, floating overlay (Ctrl+Shift+O), tray icon.
+
+## Run
+`S50 Gaming Center.exe` (`--tray` starts it hidden in the tray). Settings: `%APPDATA%\S50GamingCenter\config.json`.
+
+## Build
+`powershell -ExecutionPolicy Bypass -File source\build.ps1` — uses the C# compiler that ships with Windows
+(.NET Framework 4.8), draws the S50 icon, and copies the WebView2 dlls next to the exe.
+
+## Where the readings come from
+| Reading | Source |
+|---|---|
+| GPU temp, load, clocks, power, fan, VRAM, per-app GPU % | NVIDIA NVML (driver), no admin |
+| CPU load, effective clock | Windows (GetSystemTimes, Processor Information counters) |
+| RAM, disks, network, ping (1.1.1.1), top processes | Windows APIs |
+| FPS, 1 % low, GPU busy per frame | `app\presentmon\PresentMon.exe` 2.6.1 (Intel, MIT), Windows event tracing, no injection |
+| Drive health, temperature, life, data written | Windows Storage (WMI) + the NVMe health log, read only |
+| Game sizes | Steam `appmanifest` and Epic `.item` files |
+| Newest NVIDIA driver | NVIDIA's driver search, once a day (can be turned off) |
+| CPU temp/power, board fans | `app\lib\LibreHardwareMonitorLib.dll` 0.9.6 (MPL-2.0) + PawnIO driver; needs admin. Log: `%APPDATA%\S50GamingCenter\log.txt` |
+
+## Layout
+| Path | |
+|---|---|
+| `source\S50.cs` | entry point, tray, hotkey, config, overlay tiles, messages from the UI |
+| `source\Window.cs` | glass WebView2 window |
+| `source\Sensors.cs` | all hardware readings |
+| `source\Overlay.cs` | floating overlay (from RX16) |
+| `source\Fans.cs` | fan engine (profiles, curves, safety floors, emergency 100 %), auto silent mode |
+| `source\Gaming.cs` | game detection, FPS reader, bottleneck detector, gaming mode (undone via `restore.json` after a crash) |
+| `source\Tasks.cs` | scheduled tasks: `S50GamingCenter\Launch` (elevated, no UAC) and `\Startup` |
+| `source\History.cs` | session reports, energy per day, dust detector |
+| `source\Health.cs` | alerts, and the one-second loop behind energy, dust and alerts |
+| `source\Updater.cs` | checks the GitHub releases and installs a new version when asked |
+| `source\release.ps1` | builds and packs the zip for a GitHub release |
+| `source\Popup.cs` | the app's own corner notification (Windows toasts are off on this PC) |
+| `source\System.cs` | drives + health, installed game sizes, power plans, NVIDIA driver check |
+| `app\ui\index.html` | the interface: dashboard, gaming, fans, settings |
+| `app\ui\pages.js` | power, storage, sessions, dust, alerts, updates |
+
+## Phases
+1. Sensors, glass UI, AR/EN, S50 logo, overlay — **done**
+2. Fans (LHM, NCT6687D + NVIDIA), auto silent mode, elevated start via Task Scheduler — **done**
+3. FPS (PresentMon), game detection, gaming mode, bottleneck detector — **done**
+4. Session reports, dust detector, alerts, NVIDIA driver check, power + storage pages — **done**
+
+## Updating without a UAC prompt
+```powershell
+& '.\S50 Gaming Center.exe' --quit; powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\S50 Gaming Center.exe'
+```
+
+## What is saved (`%APPDATA%\S50GamingCenter`)
+- `sessions\*.json`: one report per game of 2 minutes or more. The 1 % low there is the 99th percentile over the whole session; the live one is the mean of the slowest 1 % of the last minute.
+- `energy.json`: watt-hours per day, CPU package + graphics card only (not the whole PC).
+- `cooling.json`: dust detector. Under a steady load for 3 minutes it stores `(chip - board temperature) / watts * sqrt(fan)`; the first 5 days are the reference, the last 3 are compared with it. 5 degrees = weaker, 8 = clean it.
+- `alerts.json`: the last 50 alerts, also used so the same one doesn't repeat.
+
+## Publishing an update
+1. Raise `App.Version` in `source\S50.cs` by one (0.0.1, 0.0.2, ...) and commit.
+2. Push a tag `v<version>`. GitHub builds the zip and publishes the release (`.github\workflows\release.yml`).
+   The tag message becomes the notes shown in the app. `source\release.ps1` builds the same zip on this PC.
+
+S50 looks at the project in `app\update.json` once a day. It installs only on request, only from that project, and only
+when the SHA-256 published by GitHub and the version inside the package match. The replaced files stay in `previous\`
+until the next update; copy them back to return to the old version.
+
+## Notes
+- Lighting is left to MSI Center (Mystic Light); S50 doesn't touch RGB (removed in 0.4.0).
+- If the app is force-killed, fans keep their last speed (never below the floors) until the app runs again or the PC restarts.

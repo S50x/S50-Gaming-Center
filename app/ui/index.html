@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>S50 Gaming Center</title>
+<style>
+:root{
+  --glass:rgba(255,255,255,.045);--glass-2:rgba(255,255,255,.07);--line:rgba(255,255,255,.09);--line-2:rgba(255,255,255,.16);
+  --text:#eef0f3;--text-2:#b3b9c2;--muted:#7d848e;
+  --msi:#c8102e;--nv:#76b900;--amd:#ff4d1a;--warn:#ffb020;--bad:#ff4d55;--good:#5fd38d;
+  --track:rgba(255,255,255,.09);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;color:var(--text);font:13px/1.45 "Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;overflow:hidden;user-select:none}
+button,select,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);height:100%}
+/* sidebar */
+.side{background:rgba(0,0,0,.28);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;padding:16px 10px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px}
+.brand img{width:38px;height:38px}
+.brand b{display:block;font-size:16px;font-weight:600;letter-spacing:.1em}
+.brand small{color:var(--muted);font-size:11.5px}
+.nav{all:unset;display:flex;align-items:center;gap:10px;padding:9px 12px;margin:1px 0;color:var(--text-2);cursor:pointer;border-inline-start:3px solid transparent;transition:background .15s,color .15s}
+.nav:hover{background:var(--glass);color:var(--text)}
+.nav.on{background:rgba(200,16,46,.2);color:#fff;border-inline-start-color:var(--msi)}
+.nav svg{width:18px;height:18px;flex:none}
+.side .grow{flex:1}
+.mode{margin:8px 4px 0;padding:10px 12px;background:var(--glass);border:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.mode b{display:block;color:var(--text);font-size:13px;font-weight:500;margin-top:2px}
+/* main */
+.main{overflow:auto;padding:18px 20px 24px}
+.main::-webkit-scrollbar{width:10px}.main::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border:3px solid transparent;background-clip:padding-box;border-radius:8px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.top h1{margin:0;font-size:20px;font-weight:600}
+.seg{display:flex;background:var(--glass-2);border:1px solid var(--line);padding:2px}
+.seg button{all:unset;cursor:pointer;padding:5px 12px;color:var(--text-2);font-size:12.5px}
+.seg button.on{background:var(--msi);color:#fff}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.25fr)}
+.card{background:var(--glass);border:1px solid var(--line);padding:14px 16px;position:relative;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.card h2{margin:0 0 8px;font-size:15px;font-weight:600;display:flex;align-items:baseline;gap:8px}
+.card h2 small{color:var(--muted);font-weight:400;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.cpu{border-top:2px solid var(--amd)}.card.gpu{border-top:2px solid var(--nv)}
+.hw{display:grid;grid-template-columns:130px minmax(0,1fr);gap:18px;align-items:center}
+.gauge text{font-family:inherit}
+.bars .row{margin-bottom:10px}
+.bar{height:6px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;width:0;transition:width .6s ease}
+.kv{display:flex;justify-content:space-between;color:var(--text-2);margin-top:3px;font-size:12.5px}
+.kv b{color:var(--text);font-weight:500}
+.dim{color:var(--muted)}
+.net{display:grid;gap:4px;margin-top:6px}
+.net .v{display:flex;justify-content:flex-end;align-items:baseline;gap:6px;font-size:28px;font-weight:300}
+.net .v span{font-size:12px;color:var(--muted)}
+.net .v svg{width:18px;height:18px;align-self:center}
+.disk{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;margin-top:8px}
+.disk .l{color:var(--text-2);font-size:14px}
+.dbar{position:relative;height:22px;background:var(--track)}
+.dbar i{position:absolute;inset-block:0;inset-inline-start:0;background:rgba(200,16,46,.55);transition:width .6s}
+.dbar span{position:relative;padding-inline-start:8px;line-height:22px;font-size:11.5px;font-weight:600}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{padding:7px 10px;text-align:start;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+th{border-top:0;color:var(--text-2);font-weight:500;cursor:pointer}
+th.n,td.n{text-align:end;width:90px}
+th.sorted{color:#fff}
+.notice{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:rgba(255,176,32,.09);border:1px solid rgba(255,176,32,.28);color:#ffd892;margin-bottom:12px}
+.notice svg{flex:none;width:18px;height:18px;margin-top:1px}
+.notice b{color:#ffe6b5}
+.fans{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.fan{background:var(--glass);border:1px solid var(--line);padding:8px 10px}
+.fan b{display:block;font-size:18px;font-weight:500}
+/* settings */
+.set{display:grid;gap:12px;max-width:820px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line)}
+.opt:first-of-type{border-top:0}
+.opt p{margin:0}.opt small{display:block;color:var(--muted)}
+.sw{all:unset;width:40px;height:22px;background:rgba(255,255,255,.15);position:relative;cursor:pointer;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:16px;height:16px;background:#fff;transition:inset-inline-start .2s}
+.sw.on{background:var(--msi)}.sw.on::after{inset-inline-start:21px}
+select{background:rgba(0,0,0,.35);border:1px solid var(--line-2);padding:5px 8px;min-width:170px}
+select option{background:#1a1d23}
+input[type=range]{accent-color:var(--msi);width:180px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{all:unset;cursor:pointer;padding:5px 10px;border:1px solid var(--line-2);color:var(--text-2);font-size:12px}
+.chip.on{border-color:var(--msi);background:rgba(200,16,46,.22);color:#fff}
+.soon{display:grid;place-items:center;min-height:60vh;text-align:center;color:var(--text-2)}
+.soon .tag{display:inline-block;margin-top:10px;padding:4px 12px;background:rgba(200,16,46,.2);color:#ffb3bf;font-size:12px}
+.soon h2{color:var(--text);font-size:20px;font-weight:600;margin:12px 0 4px}
+.soon svg{width:44px;height:44px;color:var(--msi)}
+/* fans page */
+.presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.preset{all:unset;cursor:pointer;padding:12px 10px;background:var(--glass);border:1px solid var(--line);text-align:center;transition:background .15s}
+.preset b{display:block;font-weight:600;font-size:14px}.preset small{color:var(--muted);font-size:11.5px}
+.preset:hover{background:var(--glass-2)}
+.preset.on{background:rgba(200,16,46,.22);border-color:var(--msi)}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.pill{padding:4px 10px;font-size:12px;background:var(--glass-2);border:1px solid var(--line);color:var(--text-2)}
+.pill.ok{color:#bff0cf;border-color:rgba(95,211,141,.4);background:rgba(95,211,141,.1)}
+.pill.warn{color:#ffd892;border-color:rgba(255,176,32,.4);background:rgba(255,176,32,.1)}
+.pill.bad{color:#ffc2c6;border-color:rgba(255,77,85,.5);background:rgba(255,77,85,.14)}
+.temps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.temps div{background:var(--glass);border:1px solid var(--line);padding:8px 10px}
+.temps b{display:block;font-size:20px;font-weight:400;unicode-bidi:isolate;direction:ltr;text-align:start}
+.ch{border-top:1px solid var(--line);padding:12px 0}
+.ch:first-of-type{border-top:0}
+.chHead{display:grid;grid-template-columns:minmax(0,1.3fr) 110px minmax(0,1.6fr) 170px;gap:14px;align-items:center}
+.chHead .nm b{display:block;font-weight:500}.chHead .nm small{color:var(--muted)}
+.rpm{font-size:18px;unicode-bidi:isolate;direction:ltr;text-align:start}.rpm span{font-size:11px;color:var(--muted)}
+.pctbar{position:relative;height:8px;background:var(--track)}
+.pctbar i{position:absolute;inset-block:0;inset-inline-start:0;transition:width .6s}
+.pctbar em{position:absolute;top:-3px;width:2px;height:14px;background:#fff;opacity:.6;transition:inset-inline-start .6s}
+.chBody{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:10px;padding-inline-start:4px}
+.curve{background:rgba(0,0,0,.25);border:1px solid var(--line);touch-action:none;cursor:crosshair}
+.curve circle{cursor:grab}
+.adminBox{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.btn{all:unset;cursor:pointer;padding:8px 16px;background:var(--msi);color:#fff;font-weight:500}
+.btn.ghost{background:transparent;border:1px solid var(--line-2);color:var(--text-2)}
+input[type=time]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);padding:4px 6px;color-scheme:dark}
+/* gaming page */
+.live{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center}
+.fpsBig{font-size:76px;font-weight:200;line-height:1;min-width:150px;text-align:center}
+.fpsBig small{display:block;font-size:12px;font-weight:400;color:var(--muted);letter-spacing:.12em;margin-top:4px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.trio div{background:var(--glass);border:1px solid var(--line);padding:8px 10px}
+.trio b{display:block;font-size:20px;font-weight:400;unicode-bidi:isolate;direction:ltr;text-align:start}
+.advice{padding:10px 12px;border:1px solid var(--line-2);background:var(--glass)}
+.advice b{display:block;font-weight:600;margin-bottom:2px}
+.advice.gpu{border-color:rgba(118,185,0,.5);background:rgba(118,185,0,.1)}
+.advice.cpu{border-color:rgba(255,77,26,.5);background:rgba(255,77,26,.1)}
+.advice.cap{border-color:rgba(90,160,255,.45);background:rgba(90,160,255,.1)}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin-top:8px}
+.app1{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--glass);border:1px solid var(--line);font-size:12.5px}
+.app1 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app1.on{border-color:var(--msi);background:rgba(200,16,46,.2)}
+.app1:focus-visible,.preset:focus-visible,.sw:focus-visible,.nav:focus-visible{outline:2px solid #fff;outline-offset:1px}
+/* power, storage, sessions, dust, alerts */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tiles>div{background:var(--glass);border:1px solid var(--line);padding:8px 10px;min-width:0}
+.tiles b{display:block;font-size:20px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tiles b small{font-size:12px}.tiles>div>small{display:block;font-size:11.5px}
+#drives{display:grid;gap:12px}#drives .tiles{grid-template-columns:repeat(6,minmax(0,1fr))}#drives .tiles b{font-size:17px}
+.dbar em{position:absolute;inset-inline-end:8px;top:0;line-height:22px;font-style:normal;font-size:11.5px;color:var(--text-2)}
+.chart{display:block;touch-action:none}.chart text{fill:#8d949e;font-size:10.5px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin:4px 0;font-size:12px;color:var(--text-2)}
+.legend i,.tip i{display:inline-block;width:10px;height:10px;margin-inline-end:6px}
+.legend b{color:var(--text);font-weight:600}
+.tip{position:fixed;z-index:9;pointer-events:none;background:#14171c;border:1px solid var(--line-2);padding:7px 10px;font-size:12px;white-space:nowrap}
+.cols{display:flex;align-items:flex-end;gap:2px;height:150px;margin-top:10px}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px;color:var(--text-2)}
+.col i{display:block;width:min(26px,80%);background:var(--msi);border-radius:4px 4px 0 0}.col:hover i{background:#e8304c}
+.col .lab{border-top:1px solid var(--line-2);width:100%;text-align:center;padding-top:3px;color:var(--muted)}
+.stack{display:flex;gap:2px;height:14px;margin:8px 0}
+.gsz{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 84px;gap:14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.gsz .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsz small{display:block}.gsz>b{font-weight:500;text-align:end}
+#sRows tr{cursor:pointer}#sRows tr:hover,#sRows tr:focus-visible{background:var(--glass-2);outline:none}
+#sTable th{cursor:default}
+.dustU{background:var(--glass);border:1px solid var(--line);padding:10px 12px;display:grid;gap:6px;align-content:start}
+.alRow{display:flex;gap:10px;flex-wrap:wrap}.alRow .dim{color:#c9b382}
+input[type=number]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);padding:5px 8px;width:100px;color-scheme:dark}
+.btn:focus-visible,.chip:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.hidden{display:none!important}
+/* numbers + units always read left-to-right, also inside the Arabic layout */
+.kv b,.dbar>span,.iso,td.n,.fan b,#ramInfo{unicode-bidi:isolate;direction:ltr}
+[dir=rtl] td.n{text-align:left}
+@media (max-width:1100px){.g3{grid-template-columns:1fr 1fr}.g3 .card:last-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="logo.png" alt=""><div><b>S50</b><small data-t="tagline"></small></div></div>
+    <nav id="nav"></nav>
+    <div class="grow"></div>
+    <div class="mode"><span data-t="sensors"></span><b id="srcName">—</b></div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <h1 id="title"></h1>
+      <div class="seg"><button id="lAr">عربي</button><button id="lEn">EN</button></div>
+    </div>
+
+    <!-- dashboard -->
+    <section id="p-dash">
+      <div id="alBox" class="notice hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        <div style="flex:1" id="alList"></div><button class="btn ghost" id="alHide" data-t="hide"></button></div>
+      <div id="hwNotice" class="notice hidden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <div><b data-t="needHwTitle"></b><div data-t="needHwBody"></div></div>
+      </div>
+      <div class="grid g2">
+        <div class="card cpu"><h2><span data-t="cpu"></span><small id="cpuName"></small></h2>
+          <div class="hw"><svg class="gauge" id="gCpu" viewBox="0 0 100 100"></svg>
+            <div class="bars">
+              <div class="row"><div class="bar"><i id="bCpuT" style="background:var(--amd)"></i></div><div class="kv"><span data-t="temp"></span><b id="vCpuT">—</b></div></div>
+              <div class="row"><div class="bar"><i id="bCpuC" style="background:var(--amd)"></i></div><div class="kv"><span data-t="clock"></span><b id="vCpuC">—</b></div></div>
+              <div class="row"><div class="bar"><i id="bCpuP" style="background:var(--amd)"></i></div><div class="kv"><span data-t="power"></span><b id="vCpuP">—</b></div></div>
+              <div class="row"><div class="bar"><i id="bCpuF" style="background:var(--amd)"></i></div><div class="kv"><span data-t="fan"></span><b id="vCpuF">—</b></div></div>
+            </div></div></div>
+        <div class="card gpu"><h2><span data-t="gpu"></span><small id="gpuName"></small></h2>
+          <div class="hw"><svg class="gauge" id="gGpu" viewBox="0 0 100 100"></svg>
+            <div class="bars">
+              <div class="row"><div class="bar"><i id="bGpuT" style="background:var(--nv)"></i></div><div class="kv"><span data-t="temp"></span><b id="vGpuT">—</b></div></div>
+              <div class="row"><div class="bar"><i id="bGpuC" style="background:var(--nv)"></i></div><div class="kv"><span data-t="clock"></span><b id="vGpuC">—</b></div></div>
+              <div class="row"><div class="bar"><i id="bGpuP" style="background:var(--nv)"></i></div><div class="kv"><span data-t="power"></span><b id="vGpuP">—</b></div></div>
+              <div class="row"><div class="bar"><i id="bGpuF" style="background:var(--nv)"></i></div><div class="kv"><span data-t="fan"></span><b id="vGpuF">—</b></div></div>
+            </div></div></div>
+      </div>
+      <div class="grid g3" style="margin-top:12px">
+        <div class="card"><h2><span data-t="ram"></span><small id="ramInfo"></small></h2>
+          <svg class="gauge" id="gRam" viewBox="0 0 100 100" style="display:block;margin:0 auto;width:118px"></svg>
+          <div class="kv" style="justify-content:center;gap:6px"><span>VRAM</span><b id="vVram">—</b></div></div>
+        <div class="card"><h2 data-t="network"></h2>
+          <div class="net">
+            <div class="v"><b id="vUp">0</b><span id="uUp">KB/s</span><svg viewBox="0 0 24 24" fill="none" stroke="var(--nv)" stroke-width="2.4"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></div>
+            <div class="v"><b id="vDown">0</b><span id="uDown">KB/s</span><svg viewBox="0 0 24 24" fill="none" stroke="var(--amd)" stroke-width="2.4"><path d="M12 5v14m6-6-6 6-6-6"/></svg></div>
+          </div>
+          <div class="kv" style="margin-top:8px"><span data-t="ping"></span><b id="vPing">—</b></div></div>
+        <div class="card"><h2 data-t="storage"></h2><div id="disks"></div></div>
+      </div>
+      <div class="card" id="fansCard" style="margin-top:12px"><h2 data-t="fans"></h2><div class="fans" id="fans"></div></div>
+      <div class="card" style="margin-top:12px;padding:6px 6px 2px">
+        <table><thead><tr>
+          <th data-t="topProcs"></th><th class="n" data-sort="cpu">CPU</th><th class="n" data-sort="gpu">GPU</th><th class="n" data-sort="ram" data-t="ramCol"></th>
+        </tr></thead><tbody id="procs"></tbody></table>
+      </div>
+    </section>
+
+    <!-- gaming -->
+    <section id="p-gaming" class="hidden">
+      <div class="card" id="gIdle"><h2 data-t="gNone"></h2><div class="dim" id="gIdleBody"></div></div>
+      <div class="card gpu hidden" id="gLive"><h2><span id="gName"></span><small id="gMeta"></small></h2>
+        <div class="live"><div class="fpsBig"><span id="gFps">—</span><small>FPS</small></div>
+          <div><div class="trio">
+              <div><span class="dim" data-t="gLow"></span><b id="gLow">—</b></div>
+              <div><span class="dim" data-t="gMs"></span><b id="gMs">—</b></div>
+              <div><span class="dim" data-t="gBusy"></span><b id="gBusy">—</b></div></div>
+            <div class="advice" id="gAdvice"></div></div></div>
+        <div class="status" id="gPills"></div></div>
+      <div class="card" style="margin-top:12px"><h2 data-t="gMode"></h2>
+        <div class="opt"><p><span data-t="gOn"></span><small data-t="gOnD"></small></p><button class="sw" id="swG"></button></div>
+        <div class="opt"><p><span data-t="gOv"></span><small data-t="gOvD"></small></p><button class="sw" id="swGO"></button></div>
+        <div class="opt"><p><span data-t="gPow"></span><small data-t="gPowD"></small></p><button class="sw" id="swGP"></button></div>
+        <div class="opt"><p><span data-t="gFans"></span><small data-t="gFansD"></small></p><select id="gFansSel"></select></div>
+      </div>
+      <div class="card" style="margin-top:12px"><h2 data-t="gClose"></h2><div class="dim" data-t="gCloseD"></div>
+        <div class="apps" id="gApps"></div></div>
+      <div class="card" style="margin-top:12px"><h2 data-t="gList"></h2><div class="dim" data-t="gListD"></div><div id="gGames"></div></div>
+    </section>
+
+    <!-- fans -->
+    <section id="p-fans" class="hidden">
+      <div id="fanAdmin" class="notice hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <div class="adminBox" style="flex:1"><div><b data-t="needAdminT"></b><div data-t="needAdminB"></div></div><button class="btn" id="btnElevate" data-t="enableAdmin"></button></div></div>
+      <div class="card"><h2 data-t="fanProfile"></h2>
+        <div class="presets" id="presets"></div>
+        <div class="status" id="fanStatus"></div></div>
+      <div class="card" style="margin-top:12px"><h2 data-t="temps"></h2><div class="temps" id="fanTemps"></div></div>
+      <div class="card" style="margin-top:12px"><h2><span data-t="fanList"></span><small><label style="cursor:pointer"><input type="checkbox" id="showAll" style="vertical-align:-2px"> <span data-t="showUnconnected"></span></label></small></h2>
+        <div id="chList"></div></div>
+      <div class="card" style="margin-top:12px"><h2 data-t="silentTitle"></h2>
+        <div class="opt"><p><span data-t="silentIdle"></span><small data-t="silentIdleD"></small></p>
+          <div style="display:flex;gap:10px;align-items:center"><select id="idleMin" style="min-width:110px"></select><button class="sw" id="swIdle"></button></div></div>
+        <div class="opt"><p><span data-t="silentNight"></span><small data-t="silentNightD"></small></p>
+          <div style="display:flex;gap:8px;align-items:center"><input type="time" id="nFrom"><span class="dim">→</span><input type="time" id="nTo"><button class="sw" id="swNight"></button></div></div>
+
+      </div>
+      <div class="card" style="margin-top:12px"><h2 data-t="dustT"></h2><div class="dim" data-t="dustD"></div>
+        <div class="grid g2" id="dustUnits" style="margin-top:10px"></div>
+        <div class="opt" style="border-top:0"><p class="dim" id="dustWhen"></p><button class="btn ghost" id="btnCleaned"></button></div></div>
+    </section>
+
+    <!-- power -->
+    <section id="p-power" class="hidden">
+      <div class="card"><h2 data-t="live"></h2><div class="tiles" id="pwTiles"></div>
+        <div class="dim" style="margin:8px 0 4px" data-t="totalD"></div><div class="kv"><span data-t="last5"></span></div><div id="pwChart"></div></div>
+      <div class="card" style="margin-top:12px"><h2 data-t="energy"></h2><div class="tiles" id="pwSums"></div>
+        <div class="kv" style="margin-top:12px"><span><span data-t="days14"></span> (kWh)</span></div><div id="pwBars"></div>
+        <div class="opt" style="margin-top:10px"><p><label for="pwPrice" data-t="price"></label><small data-t="priceD"></small></p><input type="number" id="pwPrice" min="0" step="0.01" placeholder="0.00"></div></div>
+      <div class="card" style="margin-top:12px"><h2 data-t="plan"></h2><div class="dim" data-t="planD" style="margin-bottom:8px"></div><div class="presets" id="pwPlans"></div></div>
+    </section>
+
+    <!-- storage -->
+    <section id="p-storage" class="hidden">
+      <div id="drives"></div>
+      <div class="card" style="margin-top:12px"><h2><span data-t="gamesT"></span><small data-t="gamesD"></small></h2><div id="gamesList"></div></div>
+      <div class="card" style="margin-top:12px"><div class="opt" style="border-top:0"><p><span data-t="cleanT"></span><small data-t="cleanD"></small></p><button class="btn ghost" id="btnClean" data-t="cleanB"></button></div></div>
+    </section>
+
+    <!-- sessions -->
+    <section id="p-sessions" class="hidden">
+      <div id="sAll">
+        <div class="card hidden" id="sNone"><h2 data-t="sEmpty"></h2><div class="dim" data-t="sEmptyD"></div></div>
+        <div id="sHave" class="hidden"><div class="tiles" id="sTiles"></div>
+          <div class="card" style="margin-top:12px;padding:6px 6px 2px"><table id="sTable"><thead><tr><th style="width:30%" data-t="cGame"></th><th data-t="cWhen"></th><th data-t="cTime"></th><th class="n">FPS</th><th class="n" data-t="low1"></th><th class="n" style="width:120px" data-t="cHot"></th></tr></thead><tbody id="sRows"></tbody></table></div></div>
+      </div>
+      <div id="sDetail" class="hidden">
+        <div style="display:flex;justify-content:space-between;margin-bottom:12px"><button class="btn ghost" id="sBackB" data-t="sBack"></button><button class="btn ghost" id="sDel"></button></div>
+        <div class="card gpu"><h2><span id="sName" dir="auto"></span><small id="sWhen"></small></h2><div class="tiles" id="sStats"></div><div class="dim" id="sFirst" style="margin-top:8px"></div></div>
+        <div class="card" id="sLimit" style="margin-top:12px"><h2 data-t="limitT"></h2><div id="sLimBar"></div></div>
+        <div class="card" id="sFpsC" style="margin-top:12px"><h2 data-t="fpsOver"></h2><div id="sFps"></div></div>
+        <div class="card" id="sTempC" style="margin-top:12px"><h2 data-t="tempOver"></h2><div id="sTemp"></div></div>
+      </div>
+    </section>
+
+    <!-- settings -->
+    <section id="p-settings" class="hidden">
+      <div class="set">
+        <div class="card"><h2 data-t="general"></h2>
+          <div class="opt"><p><span data-t="language"></span><small data-t="languageD"></small></p>
+            <div class="seg"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div></div>
+          <div class="opt"><p><span data-t="startup"></span><small data-t="startupD"></small></p><button class="sw" id="swStartup"></button></div>
+        </div>
+        <div class="card"><h2 data-t="overlay"></h2>
+          <div class="opt"><p><span data-t="ovShow"></span><small>Ctrl+Shift+O</small></p><button class="sw" id="swOv"></button></div>
+          <div class="opt"><p data-t="ovPos"></p><select id="ovPos"></select></div>
+          <div class="opt"><p data-t="ovLayout"></p><select id="ovLayout"></select></div>
+          <div class="opt"><p><span data-t="ovOpacity"></span> <b id="ovOpV"></b></p><input type="range" id="ovOp" min="0" max="100" step="5"></div>
+          <div class="opt"><p><span data-t="ovScale"></span> <b id="ovScV"></b></p><input type="range" id="ovSc" min="60" max="150" step="5"></div>
+          <div class="opt"><p><span data-t="ovLock"></span><small data-t="ovLockD"></small></p><button class="sw" id="swLock"></button></div>
+          <div class="opt" style="display:block"><p data-t="ovItems"></p><div class="chips" id="ovItems"></div></div>
+        </div>
+        <div class="card"><h2 data-t="alT"></h2>
+          <div class="opt"><p><span data-t="alOn"></span><small data-t="alOnD"></small></p><button class="sw" id="swAl"></button></div>
+          <div class="opt"><p><span data-t="alCpu"></span> <b id="alCpuV" class="iso"></b></p><input type="range" id="alCpu" min="70" max="95" step="1"></div>
+          <div class="opt"><p><span data-t="alGpu"></span> <b id="alGpuV" class="iso"></b></p><input type="range" id="alGpu" min="65" max="90" step="1"></div>
+          <div class="opt"><p><span data-t="alSnd"></span><small data-t="alSndD"></small></p><button class="sw" id="swAlS"></button></div>
+          <div class="opt"><p><span data-t="alRep"></span><small data-t="alRepD"></small></p><button class="sw" id="swAlR"></button></div>
+          <div class="opt"><p><span data-t="alDrv"></span><small data-t="alDrvD"></small></p><button class="sw" id="swAlD"></button></div>
+          <div class="opt"><p><span data-t="alDust"></span><small data-t="alDustD"></small></p><button class="sw" id="swAlU"></button></div>
+        </div>
+        <div class="card"><h2 data-t="upT"></h2>
+          <div class="opt"><p><span>S50 Gaming Center</span><small id="apText"></small><small id="apNotes" dir="auto" style="white-space:pre-line"></small></p><div style="display:flex;gap:8px;flex:none"><button class="btn hidden" id="btnApI" data-t="apInstall"></button><button class="btn ghost" id="btnApC" data-t="upNow"></button></div></div>
+          <div class="opt"><p><span data-t="apAuto"></span><small data-t="apAutoD"></small></p><button class="sw" id="swAlA"></button></div>
+          <div class="opt"><p><span data-t="upDrv"></span><small id="upText"></small></p><div style="display:flex;gap:8px"><button class="btn hidden" id="btnDrv" data-t="upOpen"></button><button class="btn ghost" id="btnChk" data-t="upNow"></button></div></div>
+          <div class="opt"><p><span data-t="upChk"></span><small data-t="upChkD"></small></p><button class="sw" id="swAlN"></button></div>
+        </div>
+        <div class="card"><h2 data-t="about"></h2><div class="dim">S50 Gaming Center <span id="ver"></span></div></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+const ICON={
+ dash:'<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
+ gaming:'<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15a3 3 0 0 0 5.4 2l1.1-1.5h7l1.1 1.5A3 3 0 0 0 22 15l-.7-6.4A4 4 0 0 0 17.3 5z"/>',
+ fans:'<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 3M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-3-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-3M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l3 4"/>',
+ rgb:'<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',
+ power:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+ storage:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+ sessions:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 3"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
+};
+const PAGES=['dash','gaming','fans','power','storage','sessions','settings'];
+const FT={
+ en:{fanProfile:'Fan profile',temps:'Temperatures',fanList:'Fans',showUnconnected:'Show empty headers',silentTitle:'Auto silent mode',
+  silentIdle:'When the PC is idle',silentIdleD:'No mouse or keyboard and low load. Ends the moment you touch the mouse.',
+  silentNight:'At night',silentNightD:'Between these times, unless a game or heavy work is running.',silentDim:'Dim the lights too',silentDimD:'Applies once lighting control is added.',
+  needAdminT:'Fan control needs administrator mode',needAdminB:'One permission prompt now; after that the app always starts as admin without asking.',enableAdmin:'Enable admin mode',
+  presets:{silent:['Silent','Quiet, a bit warmer'],balanced:['Balanced','Everyday'],performance:['Performance','Cooler, louder'],full:['Full speed','Everything 100 %'],bios:['BIOS','The board decides']},
+  modes:{profile:'Follow profile',fixed:'Fixed speed',curve:'Custom curve',bios:'BIOS / driver'},
+  sources:{auto:'Auto',cpu:'CPU temp',gpu:'GPU temp',max:'Hotter of CPU / GPU'},
+  kinds:{cpu:'CPU fan',pump:'AIO pump',sys:'Case fan',gpu:'Graphics card'},
+  st:{active:'Fan control active',idle:'Silent mode — PC idle',night:'Silent mode — night',emergency:'Too hot — all fans at 100 %',bios:'Fans controlled by the BIOS',none:'No controllable fans found'},
+  tn:{cpu:'CPU',gpu:'GPU',vrm:'VRM',chipset:'Chipset',system:'System'},notConn:'Not connected',driver:'BIOS / driver',min:'min',floor:'minimum'},
+ ar:{fanProfile:'وضع المراوح',temps:'الحرارة',fanList:'المراوح',showUnconnected:'إظهار المنافذ الفاضية',silentTitle:'الوضع الصامت التلقائي',
+  silentIdle:'لما يكون الجهاز فاضي',silentIdleD:'ما فيه حركة ماوس أو كيبورد والضغط واطي. يوقف أول ما تلمس الماوس.',
+  silentNight:'بالليل',silentNightD:'بين هالوقتين، إلا إذا فيه لعبة أو شغل ثقيل.',silentDim:'خفّف الإضاءة بعد',silentDimD:'يشتغل لما نضيف التحكم بالإضاءة.',
+  needAdminT:'التحكم بالمراوح يحتاج وضع المدير',needAdminB:'موافقة وحدة الحين، وبعدها البرنامج يشتغل كمدير دايمًا بدون ما يسألك.',enableAdmin:'تفعيل وضع المدير',
+  presets:{silent:['صامت','هادي وأدفى شوي'],balanced:['متوازن','للاستخدام اليومي'],performance:['أداء','أبرد وأعلى صوت'],full:['أقصى سرعة','كل شي 100٪'],bios:['البايوس','اللوحة تقرر']},
+  modes:{profile:'حسب الوضع',fixed:'سرعة ثابتة',curve:'منحنى مخصص',bios:'البايوس / التعريف'},
+  sources:{auto:'تلقائي',cpu:'حرارة المعالج',gpu:'حرارة الكرت',max:'الأحر من المعالج والكرت'},
+  kinds:{cpu:'مروحة المعالج',pump:'مضخة التبريد المائي',sys:'مروحة الكيسة',gpu:'كرت الشاشة'},
+  st:{active:'التحكم بالمراوح شغال',idle:'الوضع الصامت — الجهاز فاضي',night:'الوضع الصامت — الليل',emergency:'الحرارة عالية — كل المراوح 100٪',bios:'المراوح بيد البايوس',none:'ما لقيت مراوح أقدر أتحكم فيها'},
+  tn:{cpu:'المعالج',gpu:'الكرت',vrm:'VRM',chipset:'الشيبست',system:'اللوحة'},notConn:'مو موصولة',driver:'البايوس / التعريف',min:'دقيقة',floor:'الحد الأدنى'}};
+const GT={
+ en:{gNone:'No game running',gIdleT:'Start a game and it shows up here by itself. FPS appears a few seconds later.',gNoPm:'PresentMon is missing from app\\presentmon, so FPS can’t be read.',gNoAdmin:'Turn on admin mode from the Fans page to read FPS.',
+  gLow:'1 % low',gMs:'Frame time',gBusy:'GPU busy',gWait:'Measuring…',gBack:'The game is in the background. The verdict comes back when you return to it.',
+  gAdv:{gpu:['Limited by the graphics card','Lower the graphics settings or resolution, or turn on DLSS, to get more FPS.'],
+   cpu:['Limited by the CPU or the game engine','Lower graphics won’t help. Raise resolution or quality for free, or lower crowds, physics and view distance.'],
+   cap:['Held by an FPS limit','V-Sync or a frame limiter is holding it here. The hardware has room to spare.']},
+  gMode:'Gaming mode',gOn:'Turn on by itself when a game starts',gOnD:'Everything goes back when you close the game.',
+  gOv:'Show the overlay in games',gOvD:'Clicks always pass through to the game. Hidden in exclusive fullscreen; use borderless.',
+  gPow:'Power plan',gPowD:'Switches Balanced or Power saver to High performance. A faster plan is left as it is.',
+  gFans:'Fan profile while playing',gFansD:'Your usual profile returns afterwards.',keep:'Don’t change',
+  gClose:'Close these apps while playing',gCloseD:'Picked apps are closed when a game starts and reopened after it. An app that asks about unsaved work is left open.',gLoad:'Looking at running apps…',
+  gList:'Games',gListD:'A game wasn’t recognised? Open it once, come back here and add it.',gAdd:'It’s a game',gNot:'Not a game',gUndo:'Remove',gAdded:'Added by you',gIgn:'Not treated as a game',gRec:'Recently in front',
+  gpPlan:'High performance plan',gpFans:'Fans',gpClosed:'Closed',gFanNote:'Gaming mode is using'},
+ ar:{gNone:'ما فيه لعبة شغالة',gIdleT:'شغّل أي لعبة وتطلع هنا لحالها. الـ FPS يظهر بعد كم ثانية.',gNoPm:'أداة PresentMon ناقصة من app\\presentmon، فما أقدر أقرأ الـ FPS.',gNoAdmin:'فعّل وضع المدير من صفحة المراوح عشان أقرأ الـ FPS.',
+  gLow:'أقل 1٪',gMs:'زمن الفريم',gBusy:'انشغال الكرت',gWait:'جاري القياس…',gBack:'اللعبة بالخلفية. يرجع الحكم لما ترجع لها.',
+  gAdv:{gpu:['محدودة بكرت الشاشة','نزّل إعدادات الرسوميات أو الدقة، أو فعّل DLSS، عشان يزيد الـ FPS.'],
+   cpu:['محدودة بالمعالج أو محرك اللعبة','تنزيل الرسوميات ما يفيد. ارفع الدقة أو الجودة ببلاش، أو نزّل الزحمة والفيزياء ومسافة الرؤية.'],
+   cap:['محدودة بحد FPS','الـ V-Sync أو محدد الفريمات ماسكها هنا. الجهاز عنده مجال زيادة.']},
+  gMode:'وضع القيمنق',gOn:'يشتغل لحاله لما تفتح لعبة',gOnD:'كل شي يرجع مثل ما كان لما تقفلها.',
+  gOv:'إظهار الشاشة العائمة في الألعاب',gOvD:'الضغطات دايمًا تعدّي للعبة. ما تظهر في الـ Fullscreen الحصري؛ استخدم Borderless.',
+  gPow:'خطة الطاقة',gPowD:'يحوّل المتوازن أو التوفير إلى الأداء العالي. لو خطتك أسرع، يخليها مثل ما هي.',
+  gFans:'وضع المراوح وقت اللعب',gFansD:'يرجع وضعك العادي بعدها.',keep:'لا تغيّر شي',
+  gClose:'اقفل هالبرامج وقت اللعب',gCloseD:'البرامج اللي تختارها تنقفل مع بداية اللعبة وترجع تفتح بعدها. لو برنامج سألك عن شغل ما انحفظ، يخليه مفتوح.',gLoad:'أشوف البرامج الشغالة…',
+  gList:'الألعاب',gListD:'لعبة ما تعرّف عليها؟ افتحها مرة، وارجع هنا وأضفها.',gAdd:'هذي لعبة',gNot:'مو لعبة',gUndo:'شيل',gAdded:'أضفتها أنت',gIgn:'ما تنحسب لعبة',gRec:'كانت قدامك قبل شوي',
+  gpPlan:'خطة الأداء العالي',gpFans:'المراوح',gpClosed:'انقفل',gFanNote:'وضع القيمنق مشغّل'}};
+const T={
+ en:{tagline:'Gaming center',sensors:'Sensor source',dash:'Dashboard',gaming:'Gaming',fans:'Fans',rgb:'Lighting',power:'Power',storage:'Storage',sessions:'Sessions',settings:'Settings',
+  cpu:'CPU',gpu:'GPU',ram:'RAM',network:'Network',ping:'Ping',temp:'Temperature',clock:'Clock',power_:'Power',fan:'Fan',load:'Load',topProcs:'Top processes',ramCol:'RAM',
+  needHwTitle:'CPU temperature and board fans need a sensor source',needHwBody:'Reading them needs the LibreHardwareMonitor library and its PawnIO driver, which arrive with phase 2 (fans). Everything else on this page is live.',
+  general:'General',language:'Language',languageD:'Interface language and direction',startup:'Start with Windows',startupD:'Starts in the tray when you sign in',
+  overlay:'Floating overlay',ovShow:'Show overlay',ovPos:'Position',ovLayout:'Layout',ovOpacity:'Background opacity',ovScale:'Size',ovLock:'Lock in place',ovLockD:'Clicks pass through to the game',ovItems:'Shown values',
+  about:'About',soonBody:'This page is being built.',phase:'Phase',
+  pos:{tl:'Top left',tc:'Top centre',tr:'Top right',bl:'Bottom left',bc:'Bottom centre',br:'Bottom right',custom:'Where I dragged it'},layout:{horizontal:'Horizontal',vertical:'Vertical'},
+  items:{'game.fps':'FPS','game.low':'1 % low','game.ms':'Frame time','game.limit':'Limited by','cpu.temp':'CPU temp','cpu.load':'CPU load','cpu.clock':'CPU clock','cpu.power':'CPU power','gpu.temp':'GPU temp','gpu.load':'GPU load','gpu.clock':'GPU clock','gpu.power':'GPU power','gpu.vram':'VRAM','ram.used':'RAM used','ram.load':'RAM load','net.ping':'Ping','sys.time':'Time'},
+  none:'Not set up yet'},
+ ar:{tagline:'مركز القيمنق',sensors:'مصدر الحساسات',dash:'لوحة المعلومات',gaming:'القيمنق',fans:'المراوح',rgb:'الإضاءة',power:'الطاقة',storage:'التخزين',sessions:'الجلسات',settings:'الإعدادات',
+  cpu:'المعالج',gpu:'كرت الشاشة',ram:'الرام',network:'الشبكة',ping:'البنق',temp:'الحرارة',clock:'التردد',power_:'الواط',fan:'المروحة',load:'الضغط',topProcs:'البرامج الأكثر استهلاكًا',ramCol:'الرام',
+  needHwTitle:'حرارة المعالج ومراوح اللوحة تحتاج مصدر حساسات',needHwBody:'قراءتها تحتاج مكتبة LibreHardwareMonitor وتعريف PawnIO، وتجي مع المرحلة الثانية (المراوح). باقي الصفحة كلها قراءات حية.',
+  general:'عام',language:'اللغة',languageD:'لغة الواجهة واتجاهها',startup:'التشغيل مع ويندوز',startupD:'يشتغل جنب الساعة أول ما تسجّل دخول',
+  overlay:'الشاشة العائمة',ovShow:'إظهار الشاشة العائمة',ovPos:'المكان',ovLayout:'الترتيب',ovOpacity:'شفافية الخلفية',ovScale:'الحجم',ovLock:'تثبيت المكان',ovLockD:'الضغطات تعدّي للعبة',ovItems:'القيم المعروضة',
+  about:'عن البرنامج',soonBody:'هذي الصفحة قيد البناء.',phase:'المرحلة',
+  pos:{tl:'أعلى اليسار',tc:'أعلى الوسط',tr:'أعلى اليمين',bl:'أسفل اليسار',bc:'أسفل الوسط',br:'أسفل اليمين',custom:'المكان اللي سحبته له'},layout:{horizontal:'أفقي',vertical:'عمودي'},
+  items:{'game.fps':'FPS','game.low':'أقل 1٪','game.ms':'زمن الفريم','game.limit':'محدود بـ','cpu.temp':'حرارة المعالج','cpu.load':'ضغط المعالج','cpu.clock':'تردد المعالج','cpu.power':'واط المعالج','gpu.temp':'حرارة الكرت','gpu.load':'ضغط الكرت','gpu.clock':'تردد الكرت','gpu.power':'واط الكرت','gpu.vram':'VRAM','ram.used':'الرام المستخدم','ram.load':'ضغط الرام','net.ping':'البنق','sys.time':'الساعة'},
+  none:'ما تجهّز للحين'}
+};
+Object.keys(FT).forEach(l=>Object.assign(T[l],FT[l],GT[l]));   // fan + gaming page strings
+const $=id=>document.getElementById(id);
+let lang='en',page='dash',cfg=null,state=null,sortKey='cpu';
+const send=o=>window.chrome&&chrome.webview&&chrome.webview.postMessage(JSON.stringify(o));
+const t=k=>T[lang][k]??k;
+
+// nav
+$('nav').innerHTML=PAGES.map(p=>`<button class="nav" data-p="${p}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[p]}</svg><span data-t="${p}"></span></button>`).join('');
+document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>go(b.dataset.p));
+function go(p){if(!PAGES.includes(p))return;page=p;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  PAGES.forEach(x=>$('p-'+x).classList.toggle('hidden',x!==p));$('title').textContent=t(p);hideTip();
+  if(p==='fans')fanKey='';if(p==='gaming'){gKey='';send({cmd:'apps'})}
+  if(OPEN[p])OPEN[p]();if(state)renderPage(state)}
+
+// language
+function setLang(l,save){lang=l==='ar'?'ar':'en';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t==='power'&&e.closest('.kv')?'power_':e.dataset.t));
+  $('lAr').classList.toggle('on',lang==='ar');$('lEn').classList.toggle('on',lang==='en');
+  document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+  go(page);renderSettings();renderAlertCfg();if(save)send({cmd:'lang',v:lang})}
+$('lAr').onclick=()=>setLang('ar',1);$('lEn').onclick=()=>setLang('en',1);
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>setLang(b.dataset.lang,1));
+
+// gauges: 270° arc
+function gauge(svg,pct,color,label,sub){const C=2*Math.PI*40,arc=C*.75,v=Math.max(0,Math.min(100,pct||0));
+  svg.innerHTML=`<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="7" stroke-dasharray="${arc} ${C}" transform="rotate(135 50 50)"/>
+  <circle cx="50" cy="50" r="40" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="${arc*v/100} ${C}" transform="rotate(135 50 50)" style="transition:stroke-dasharray .6s"/>
+  <text x="50" y="55" text-anchor="middle" fill="#fff" font-size="21" font-weight="300">${ltr(label)}</text>
+  <text x="50" y="82" text-anchor="middle" fill="#7d848e" font-size="9.5">${ltr(sub)}</text>`}
+const ltr=s=>/\d/.test(s)?'⁦'+s+'⁩':s;   // isolate numbers so "12.9 / 31 GB" keeps its order in RTL
+const pctOf=(v,max)=>v==null?0:Math.min(100,v/max*100);
+function setBar(id,p){$(id).style.width=Math.max(0,Math.min(100,p||0))+'%'}
+const tCol=v=>v==null?'':v>=85?'var(--bad)':v>=70?'var(--warn)':'';
+function rate(b){if(b>=1048576)return[(b/1048576).toFixed(1),'MB/s'];if(b>=1024)return[Math.round(b/1024),'KB/s'];return[Math.round(b),'B/s']}
+function gb(v){return v>=1000?(v/1024).toFixed(1)+' TB':Math.round(v)+' GB'}
+
+function render(s){
+  const c=s.cpu||{},g=s.gpu||{},r=s.ram||{},n=s.net||{};
+  $('cpuName').textContent=c.name||'';$('gpuName').textContent=g.name||'';
+  gauge($('gCpu'),c.load,'var(--amd)',Math.round(c.load||0)+'%',t('load'));
+  setBar('bCpuT',c.temp);$('vCpuT').textContent=c.temp!=null?c.temp+'°':'—';$('vCpuT').style.color=tCol(c.temp);
+  setBar('bCpuC',pctOf(c.clock,c.maxClock));$('vCpuC').textContent=c.clock?c.clock+' MHz':'—';
+  setBar('bCpuP',pctOf(c.power,162));$('vCpuP').textContent=c.power!=null?c.power+' W':'—';
+  setBar('bCpuF',pctOf(c.fan,2500));$('vCpuF').textContent=c.fan!=null?c.fan+' RPM':'—';
+  gauge($('gGpu'),g.load,'var(--nv)',(g.load??0)+'%',t('load'));
+  setBar('bGpuT',g.temp);$('vGpuT').textContent=g.temp!=null?g.temp+'°':'—';$('vGpuT').style.color=tCol(g.temp);
+  setBar('bGpuC',pctOf(g.clock,g.maxClock));$('vGpuC').textContent=g.clock!=null?g.clock+' MHz':'—';
+  setBar('bGpuP',pctOf(g.power,g.powerLimit||285));$('vGpuP').textContent=g.power!=null?g.power+' / '+(g.powerLimit||'—')+' W':'—';
+  setBar('bGpuF',g.fan);$('vGpuF').textContent=g.fan!=null?g.fan+'%':'—';
+  gauge($('gRam'),r.load,'var(--msi)',(r.load??0)+'%',(r.used??0)+' / '+Math.round(r.total||0)+' GB');
+  $('ramInfo').textContent=[r.type,r.speed?r.speed+' MT/s':''].filter(Boolean).join(' · ');
+  $('vVram').textContent=g.vramUsed!=null?g.vramUsed+' / '+g.vramTotal+' GB':'—';
+  const u=rate(n.up||0),d=rate(n.down||0);$('vUp').textContent=u[0];$('uUp').textContent=u[1];$('vDown').textContent=d[0];$('uDown').textContent=d[1];
+  $('vPing').textContent=n.ping>=0?n.ping+' ms':'—';
+  $('disks').innerHTML=(s.disks||[]).map(k=>`<div class="disk"><span class="l">${k.name}</span><div class="dbar"><i style="width:${k.used/k.total*100}%"></i><span>${gb(k.used)} / ${gb(k.total)}</span></div></div>`).join('');
+  const fans=(s.fans||[]).filter(f=>f.rpm>0);   // 0 RPM = empty header on the board
+  $('fansCard').classList.toggle('hidden',!fans.length);
+  $('fans').innerHTML=fans.map(f=>`<div class="fan"><span class="dim">${esc(f.name)}</span><b>${f.rpm} <span class="dim" style="font-size:11px">RPM</span></b></div>`).join('');
+  $('srcName').textContent=s.hwSource||t('none');
+  $('hwNotice').classList.toggle('hidden',!!s.hwSource);
+  const ps=(s.procs||[]).slice().sort((a,b)=>b[sortKey]-a[sortKey]).slice(0,8);
+  $('procs').innerHTML=ps.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.cpu}%</td><td class="n">${p.gpu}%</td><td class="n">${p.ram>=1024?(p.ram/1024).toFixed(1)+' GB':p.ram+' MB'}</td></tr>`).join('');
+  document.querySelectorAll('th[data-sort]').forEach(h=>h.classList.toggle('sorted',h.dataset.sort===sortKey));
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.querySelectorAll('th[data-sort]').forEach(h=>h.onclick=()=>{sortKey=h.dataset.sort;state&&render(state)});
+
+// ---------------------------------------------------------------- fans
+let fanKey='',dragging=false;
+const DEF_CURVE=[[40,30],[60,45],[75,70],[85,100]];
+const fanSend=v=>send({cmd:'fans',v});
+function fanCfg(){return (cfg&&cfg.fans)||{}}
+function chCfg(id){const c=fanCfg().channels||{};return c[id]||{}}
+function setChLocal(id,set){const f=cfg.fans=cfg.fans||{};f.channels=f.channels||{};f.channels[id]=Object.assign({},f.channels[id]||{},set)}
+function renderFans(s){
+  const fc=s.fanCtl||{},chans=fc.channels||[],showAll=$('showAll').checked;
+  $('fanAdmin').classList.toggle('hidden',!!fc.admin);
+  const preset=(fanCfg().preset)||fc.preset||'balanced';
+  $('presets').innerHTML=Object.entries(t('presets')).map(([k,[n,d]])=>`<button class="preset ${preset===k?'on':''}" data-k="${k}"><b>${n}</b><small>${d}</small></button>`).join('');
+  document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{cfg.fans=Object.assign(fanCfg(),{preset:b.dataset.k});fanSend({preset:b.dataset.k});renderFans(state)});
+  const st=t('st'),pills=[];
+  if(fc.emergency)pills.push(`<span class="pill bad">${st.emergency}</span>`);
+  if(fc.silent)pills.push(`<span class="pill warn">${st[fc.silent]}</span>`);
+  if(fc.gameFans)pills.push(`<span class="pill warn">${t('gFanNote')}: ${t('presets')[fc.gameFans][0]}</span>`);
+  if(!fc.available)pills.push(`<span class="pill">${st.none}</span>`);
+  else if(preset==='bios')pills.push(`<span class="pill">${st.bios}</span>`);
+  else pills.push(`<span class="pill ok">${st.active}</span>`);
+  $('fanStatus').innerHTML=pills.join('');
+  const tp=Object.assign({cpu:(s.cpu||{}).temp,gpu:(s.gpu||{}).temp},fc.temps||{}),tn=t('tn');
+  $('fanTemps').innerHTML=['cpu','gpu','vrm','chipset','system'].map(k=>`<div><span class="dim">${tn[k]}</span><b style="color:${tCol(tp[k])}">${tp[k]!=null?Math.round(tp[k])+'°':'—'}</b></div>`).join('');
+  const vis=chans.filter(c=>showAll||c.connected);
+  const key=lang+'|'+showAll+'|'+vis.map(c=>c.id+':'+(chCfg(c.id).mode||c.mode)).join(',');
+  if(key!==fanKey&&!dragging){fanKey=key;buildChannels(vis)}
+  vis.forEach(c=>{const row=document.querySelector(`.ch[data-id="${CSS.escape(c.id)}"]`);if(!row)return;
+    row.querySelector('.rpm').innerHTML=c.rpm!=null?`${c.rpm} <span>RPM</span>`:'—';
+    const pct=c.target??c.pct;row.querySelector('.pctbar i').style.width=(pct||0)+'%';
+    row.querySelector('.pctv').textContent=c.target!=null?Math.round(c.target)+'%':(c.pct!=null?Math.round(c.pct)+'% · '+t('driver'):t('driver'));
+    const cv=row.querySelector('svg.curve');if(cv&&!dragging)drawCurve(cv,c);});
+  // silent settings
+  const q=fanCfg().silent||{};
+  sw('swIdle',q.idle!==false);sw('swNight',!!q.night);
+  if(document.activeElement!==$('idleMin'))$('idleMin').innerHTML=[5,10,15,20,30,60].map(m=>`<option value="${m}" ${(q.idleMin||10)==m?'selected':''}>${m} ${t('min')}</option>`).join('');
+  if(document.activeElement!==$('nFrom'))$('nFrom').value=q.from||'00:00';
+  if(document.activeElement!==$('nTo'))$('nTo').value=q.to||'08:00';
+}
+function buildChannels(vis){
+  const modes=t('modes'),srcs=t('sources'),kinds=t('kinds');
+  $('chList').innerHTML=vis.map(c=>{const cc=chCfg(c.id),mode=cc.mode||c.mode||'profile',color=c.kind==='gpu'?'var(--nv)':c.kind==='cpu'||c.kind==='pump'?'var(--amd)':'var(--msi)';
+    return `<div class="ch" data-id="${esc(c.id)}"><div class="chHead">
+      <div class="nm"><b>${esc(c.name)}</b><small>${kinds[c.kind]||''}${c.connected?'':' · '+t('notConn')}</small></div>
+      <div class="rpm">—</div>
+      <div><div class="pctbar"><i style="background:${color}"></i></div><div class="kv"><span class="pctv"></span><span class="dim">${t('floor')} ${c.floor}%</span></div></div>
+      <select class="mode">${Object.entries(modes).map(([k,v])=>`<option value="${k}" ${mode===k?'selected':''}>${v}</option>`).join('')}</select></div>
+      <div class="chBody ${mode==='fixed'||mode==='curve'?'':'hidden'}">
+      ${mode==='fixed'?`<input type="range" class="fx" min="${c.floor}" max="100" step="5" value="${Math.max(c.floor,cc.fixed??c.fixed??50)}"><b class="fxv">${Math.max(c.floor,cc.fixed??c.fixed??50)}%</b>`:''}
+      ${mode==='curve'?`<svg class="curve" viewBox="0 0 340 170" width="340" height="170"></svg><div><div class="dim" style="margin-bottom:4px">${t('temps')}</div><select class="src">${Object.entries(srcs).map(([k,v])=>`<option value="${k}" ${(cc.source||c.source||'auto')===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}
+      </div></div>`}).join('');
+  document.querySelectorAll('.ch').forEach(row=>{const id=row.dataset.id,c=vis.find(x=>x.id===id);
+    row.querySelector('.mode').onchange=e=>{const set={mode:e.target.value};if(set.mode==='curve'&&!chCfg(id).curve)set.curve=DEF_CURVE;setChLocal(id,set);fanSend({channel:id,set});fanKey='';renderFans(state)};
+    const fx=row.querySelector('.fx');if(fx){fx.oninput=()=>row.querySelector('.fxv').textContent=fx.value+'%';fx.onchange=()=>{setChLocal(id,{fixed:+fx.value});fanSend({channel:id,set:{fixed:+fx.value}})}}
+    const src=row.querySelector('.src');if(src)src.onchange=()=>{setChLocal(id,{source:src.value});fanSend({channel:id,set:{source:src.value}})};
+    const cv=row.querySelector('svg.curve');if(cv){drawCurve(cv,c);curveDrag(cv,id,c)}});
+}
+// curve editor: x = 20..100 °C, y = 0..100 %
+const CX=t=>30+(t-20)/80*300, CY=p=>150-p/100*135, IX=x=>20+(x-30)/300*80, IY=y=>(150-y)/135*100;
+function curveOf(id){return (chCfg(id).curve||DEF_CURVE).map(p=>[+p[0],+p[1]])}
+function drawCurve(svg,c){const pts=curveOf(c.id),live=state&&state.fanCtl?((state.fanCtl.temps||{})):{};
+  const srcT={cpu:(state.cpu||{}).temp,gpu:(state.gpu||{}).temp}[chCfg(c.id).source==='gpu'||(c.kind==='gpu'&&(chCfg(c.id).source||'auto')==='auto')?'gpu':'cpu'];
+  let g='';for(let x=20;x<=100;x+=20)g+=`<line x1="${CX(x)}" y1="15" x2="${CX(x)}" y2="150" stroke="rgba(255,255,255,.07)"/><text x="${CX(x)}" y="164" fill="#7d848e" font-size="10" text-anchor="middle">${x}°</text>`;
+  for(let y=0;y<=100;y+=25)g+=`<line x1="30" y1="${CY(y)}" x2="330" y2="${CY(y)}" stroke="rgba(255,255,255,.07)"/><text x="24" y="${CY(y)+3}" fill="#7d848e" font-size="10" text-anchor="end">${y}</text>`;
+  const fl=c.floor||0;g+=`<rect x="30" y="${CY(fl)}" width="300" height="${150-CY(fl)}" fill="rgba(255,77,85,.08)"/>`;
+  const path=[[20,pts[0][1]],...pts,[100,pts[pts.length-1][1]]].map((p,i)=>(i?'L':'M')+CX(p[0])+' '+CY(Math.max(fl,p[1]))).join(' ');
+  g+=`<path d="${path}" fill="none" stroke="var(--msi)" stroke-width="2.2"/>`;
+  if(srcT!=null)g+=`<line x1="${CX(Math.min(100,Math.max(20,srcT)))}" y1="15" x2="${CX(Math.min(100,Math.max(20,srcT)))}" y2="150" stroke="var(--amd)" stroke-dasharray="3 3"/>`;
+  g+=pts.map((p,i)=>`<circle data-i="${i}" cx="${CX(p[0])}" cy="${CY(p[1])}" r="6" fill="#fff" stroke="var(--msi)" stroke-width="2"/><text x="${CX(p[0])}" y="${CY(p[1])-10}" fill="#eef0f3" font-size="10" text-anchor="middle">${ltr(Math.round(p[0])+'° · '+Math.round(p[1])+'%')}</text>`).join('');
+  svg.innerHTML=g}
+function curveDrag(svg,id,c){let i=-1;
+  const pos=e=>{const r=svg.getBoundingClientRect();return[(e.clientX-r.left)*340/r.width,(e.clientY-r.top)*170/r.height]};
+  svg.onpointerdown=e=>{const tg=e.target.closest('circle');if(!tg)return;i=+tg.dataset.i;dragging=true;svg.setPointerCapture(e.pointerId)};
+  svg.onpointermove=e=>{if(i<0)return;const [x,y]=pos(e),pts=curveOf(id);
+    const lo=i?pts[i-1][0]+2:20,hi=i<pts.length-1?pts[i+1][0]-2:100;
+    pts[i]=[Math.round(Math.min(hi,Math.max(lo,IX(x)))),Math.round(Math.min(100,Math.max(0,IY(y))))];
+    setChLocal(id,{curve:pts});drawCurve(svg,c)};
+  svg.onpointerup=svg.onpointercancel=()=>{if(i<0)return;i=-1;dragging=false;fanSend({channel:id,set:{curve:curveOf(id)}})}}
+$('showAll').onchange=()=>{fanKey='';state&&renderFans(state)};
+$('btnElevate').onclick=()=>send({cmd:'elevate'});
+function silentSet(v){const f=cfg.fans=cfg.fans||{};f.silent=Object.assign({},f.silent||{},v);fanSend({silent:v})}
+$('swIdle').onclick=()=>{const on=!$('swIdle').classList.contains('on');sw('swIdle',on);silentSet({idle:on})};
+$('swNight').onclick=()=>{const on=!$('swNight').classList.contains('on');sw('swNight',on);silentSet({night:on})};
+
+$('idleMin').onchange=e=>silentSet({idleMin:+e.target.value});
+$('nFrom').onchange=e=>silentSet({from:e.target.value});$('nTo').onchange=e=>silentSet({to:e.target.value});
+
+// ---------------------------------------------------------------- gaming
+let apps=null,gKey='';
+function gCfg(){return Object.assign({enabled:true,overlay:true,power:true,fans:'keep',close:[],added:[],ignored:[]},(cfg&&cfg.game)||{})}
+function gSend(v){cfg.game=Object.assign((cfg&&cfg.game)||{},v);send({cmd:'game',v});gKey='';renderGame(state)}
+const baseName=p=>p.split('\\').pop();
+function renderGame(s){
+  const g=s.game||{},c=gCfg();
+  $('gIdle').classList.toggle('hidden',!!g.playing);$('gLive').classList.toggle('hidden',!g.playing);
+  $('gIdleBody').textContent=g.presentmon===false?t('gNoPm'):cfg&&cfg.admin===false?t('gNoAdmin'):t('gIdleT');
+  if(g.playing){
+    $('gName').textContent=g.name;$('gMeta').textContent=ltr(baseName(g.path))+' · '+g.minutes+' '+t('min');
+    $('gFps').textContent=g.fps??'—';$('gLow').textContent=g.low??'—';$('gMs').textContent=g.ms!=null?g.ms+' ms':'—';$('gBusy').textContent=g.gpuShare!=null?g.gpuShare+'%':'—';
+    const a=g.limit&&t('gAdv')[g.limit],el=$('gAdvice');el.className='advice '+(a?g.limit:'');
+    el.innerHTML=a?`<b>${a[0]}</b>${a[1]}`:esc(g.presentmon===false?t('gNoPm'):g.error?g.error:g.focused===false?t('gBack'):t('gWait'));
+    const pl=[];if(g.planChanged)pl.push(t('gpPlan'));if(s.fanCtl&&s.fanCtl.gameFans)pl.push(t('gpFans')+': '+t('presets')[s.fanCtl.gameFans][0]);
+    (g.closed||[]).forEach(x=>pl.push(t('gpClosed')+': '+x));
+    $('gPills').innerHTML=pl.map(x=>`<span class="pill ok">${esc(x)}</span>`).join('');
+  }
+  const recent=(g.recent||[]).filter(r=>!c.added.includes(r.path));
+  const key=[lang,JSON.stringify(c),g.playing?g.path:'',recent.map(r=>r.path).join(),apps?apps.length:-1].join('|');
+  if(key===gKey)return;gKey=key;
+  sw('swG',c.enabled);sw('swGO',c.overlay);sw('swGP',c.power);
+  $('gFansSel').innerHTML=['keep','silent','balanced','performance','full'].map(k=>`<option value="${k}" ${c.fans===k?'selected':''}>${k==='keep'?t('keep'):t('presets')[k][0]}</option>`).join('');
+  $('gApps').innerHTML=apps?apps.map(a=>`<button class="app1 ${c.close.includes(a.path)?'on':''}" data-p="${esc(a.path)}" title="${esc(a.path)}"><span>${esc(a.name)}</span><span class="dim">${a.ram?ltr(a.ram+' MB'):'—'}</span></button>`).join(''):`<span class="dim">${t('gLoad')}</span>`;
+  document.querySelectorAll('.app1').forEach(b=>b.onclick=()=>{const p=b.dataset.p,l=c.close.includes(p)?c.close.filter(x=>x!==p):[...c.close,p];gSend({close:l})});
+  const row=(p,name,note,act,label)=>`<div class="opt"><p><span>${esc(name)}</span><small style="unicode-bidi:plaintext">${note} · ${esc(baseName(p))}</small></p><button class="btn ghost" data-a="${act}" data-p="${esc(p)}">${label}</button></div>`;
+  $('gGames').innerHTML=(g.playing?row(g.path,g.name,g.minutes+' '+t('min'),'not',t('gNot')):'')
+    +c.added.filter(p=>p!==g.path).map(p=>row(p,baseName(p).replace(/\.exe$/i,''),t('gAdded'),'unadd',t('gUndo'))).join('')
+    +c.ignored.map(p=>row(p,baseName(p).replace(/\.exe$/i,''),t('gIgn'),'unignore',t('gUndo'))).join('')
+    +recent.filter(r=>!c.ignored.includes(r.path)).slice(0,4).map(r=>row(r.path,r.name,t('gRec'),'add',t('gAdd'))).join('');
+  document.querySelectorAll('#gGames .btn').forEach(b=>b.onclick=()=>{const p=b.dataset.p,no=l=>l.filter(x=>x!==p);
+    ({add:()=>gSend({added:[...no(c.added),p],ignored:no(c.ignored)}),not:()=>gSend({added:no(c.added),ignored:[...no(c.ignored),p]}),unadd:()=>gSend({added:no(c.added)}),unignore:()=>gSend({ignored:no(c.ignored)})})[b.dataset.a]()});
+}
+$('swG').onclick=()=>gSend({enabled:!gCfg().enabled});$('swGO').onclick=()=>gSend({overlay:!gCfg().overlay});$('swGP').onclick=()=>gSend({power:!gCfg().power});
+$('gFansSel').onchange=e=>gSend({fans:e.target.value});
+
+// settings
+function sw(id,on){$(id).classList.toggle('on',!!on)}
+function ov(v){send({cmd:'overlay',v})}
+function renderSettings(){
+  if(!cfg)return;const o=cfg.overlay;
+  sw('swStartup',cfg.startup);sw('swOv',o.enabled);sw('swLock',o.lock);
+  $('ovPos').innerHTML=Object.entries(t('pos')).filter(([k])=>k!=='custom'||o.pos==='custom').map(([k,v])=>`<option value="${k}" ${o.pos===k?'selected':''}>${v}</option>`).join('');
+  $('ovLayout').innerHTML=Object.entries(t('layout')).map(([k,v])=>`<option value="${k}" ${o.layout===k?'selected':''}>${v}</option>`).join('');
+  $('ovOp').value=o.opacity;$('ovOpV').textContent=o.opacity+'%';$('ovSc').value=o.scale;$('ovScV').textContent=o.scale+'%';
+  const items=o.items||[];
+  $('ovItems').innerHTML=Object.entries(t('items')).map(([k,v])=>`<button class="chip ${items.includes(k)?'on':''}" data-k="${k}">${v}</button>`).join('');
+  document.querySelectorAll('#ovItems .chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k,cur=(cfg.overlay.items||[]).slice();
+    const i=cur.indexOf(k);if(i>=0)cur.splice(i,1);else{const order=Object.keys(T.en.items);cur.push(k);cur.sort((a,b)=>order.indexOf(a)-order.indexOf(b))}
+    cfg.overlay.items=cur;renderSettings();ov({items:cur})});
+  $('ver').textContent='v'+cfg.version}
+$('swStartup').onclick=()=>{cfg.startup=!cfg.startup;sw('swStartup',cfg.startup);send({cmd:'startup',v:cfg.startup})};
+$('swOv').onclick=()=>{cfg.overlay.enabled=!cfg.overlay.enabled;sw('swOv',cfg.overlay.enabled);ov({enabled:cfg.overlay.enabled})};
+$('swLock').onclick=()=>{cfg.overlay.lock=!cfg.overlay.lock;sw('swLock',cfg.overlay.lock);ov({lock:cfg.overlay.lock})};
+$('ovPos').onchange=e=>ov({pos:e.target.value});
+$('ovLayout').onchange=e=>ov({layout:e.target.value});
+$('ovOp').oninput=e=>{$('ovOpV').textContent=e.target.value+'%'};$('ovOp').onchange=e=>ov({opacity:+e.target.value});
+$('ovSc').oninput=e=>{$('ovScV').textContent=e.target.value+'%'};$('ovSc').onchange=e=>ov({scale:+e.target.value});
+
+</script>
+<script src="pages.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+name: release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and pack
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File source\release.ps1
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $zip = "release/S50-Gaming-Center-$version.zip"
+          if (-not (Test-Path $zip)) { throw "App.Version in S50.cs does not match the tag $env:TAG" }
+          git fetch --force origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
+          git tag -l --format='%(contents)' $env:TAG | Set-Content notes.txt
+          gh release create $env:TAG $zip --title "S50 Gaming Center $version" --notes-file notes.txt --verify-tag
+          if ($LASTEXITCODE) { throw 'release failed' }
