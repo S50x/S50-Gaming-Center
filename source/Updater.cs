@@ -72,6 +72,8 @@ class Updater
         {
             var r = e.Response as HttpWebResponse;
             if (r != null && r.StatusCode == HttpStatusCode.NotFound) Set("none", null, null, null);
+            // GitHub allows 60 anonymous requests an hour per internet connection
+            else if (r != null && (r.StatusCode == HttpStatusCode.Forbidden || (int)r.StatusCode == 429)) { Set("error", "github is busy", null, null); Log.Write("update check: request limit reached"); }
             else { Set("error", e.Message, null, null); Log.Write("update check: " + e.Message); }
         }
         catch (Exception e) { Set("error", e.Message, null, null); Log.Write("update check: " + e.Message); }

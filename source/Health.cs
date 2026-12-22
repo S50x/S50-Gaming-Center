@@ -239,6 +239,7 @@ class Monitor50
             {
                 checkApp = false; nextApp = DateTime.UtcNow.AddHours(24);
                 Updates.Check();
+                if (Js.Str(Updates.Status(), "state") == "error") nextApp = DateTime.UtcNow.AddHours(1);
             }
             wake.WaitOne(TimeSpan.FromMinutes(1));
         }
