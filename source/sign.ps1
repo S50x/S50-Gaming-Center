@@ -1,12 +1,23 @@
 # The update key. S50 only installs an update that was approved with it, so a stolen GitHub account is not enough.
 #   pwsh -File source\sign.ps1 new            once: makes the key, asks for a passphrase, writes source\UpdateKey.cs
+#   pwsh -File source\sign.ps1 check          is the key file here, and is this the right passphrase?
 #   pwsh -File source\sign.ps1 sign 0.0.8     after GitHub published 0.0.8: approves it and pushes updates\0.0.8.sig
 # Keep a copy of the key file and the passphrase. Without them no copy of S50 that is out there can update itself again.
-param([Parameter(Mandatory)][ValidateSet('new', 'sign')][string]$Do, [string]$Version,
-      [string]$KeyFile = (Join-Path $env:USERPROFILE 'S50 Key\s50-update-key.pem'))
+param([Parameter(Mandatory)][ValidateSet('new', 'check', 'sign')][string]$Do, [string]$Version,
+      [string]$KeyFile)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'run this with pwsh (PowerShell 7)' }
 $root = Split-Path -Parent $PSScriptRoot
+if (-not $KeyFile) {
+    # best kept on a flash drive only: plug it in and it is found there
+    $KeyFile = Join-Path $env:USERPROFILE 'S50 Key\s50-update-key.pem'
+    if ($Do -ne 'new' -and -not (Test-Path -LiteralPath $KeyFile)) {
+        $found = [IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.Name -ne "$env:SystemDrive\" } | ForEach-Object { "$($_.Name)s50-update-key.pem", "$($_.Name)S50 Key\s50-update-key.pem" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        if (-not $found) { throw 'the key was not found. Plug in the flash drive (the file in its top folder or in "S50 Key"), or pass -KeyFile <path>' }
+        $KeyFile = $found
+    }
+    if ($Do -ne 'new') { "key: $KeyFile" }
+}
 $repo = (Get-Content (Join-Path $root 'app\update.json') -Raw | ConvertFrom-Json).repo
 $code = Join-Path $PSScriptRoot 'UpdateKey.cs'
 $sha = [Security.Cryptography.HashAlgorithmName]::SHA256; $pad = [Security.Cryptography.RSASignaturePadding]::Pkcs1
@@ -27,7 +38,15 @@ if ($Do -eq 'new') {
     $again = [Security.Cryptography.RSA]::Create(); $again.ImportFromEncryptedPem([IO.File]::ReadAllText($KeyFile), $pass)
     if ((Get-Modulus $again) -ne (Get-Modulus $rsa)) { throw 'the saved key could not be read back' }
     [IO.File]::WriteAllText($code, [IO.File]::ReadAllText($code).Replace('Modulus = ""', 'Modulus = "' + (Get-Modulus $rsa) + '"'))
-    "Done. The key is in $KeyFile : copy that file to a USB stick and keep the passphrase somewhere safe."
+    "Done. The key is in $KeyFile : move that file to a flash drive, better two, and keep the passphrase somewhere safe."
+    return
+}
+
+if ($Do -eq 'check') {
+    if (-not (Test-Path -LiteralPath $KeyFile)) { throw "no key at $KeyFile" }
+    $rsa = [Security.Cryptography.RSA]::Create(); $rsa.ImportFromEncryptedPem([IO.File]::ReadAllText($KeyFile), (Read-Pass 'Passphrase'))
+    if (-not [IO.File]::ReadAllText($code).Contains('"' + (Get-Modulus $rsa) + '"')) { throw 'this is not the key S50 knows' }
+    'OK: the key file and the passphrase are right.'
     return
 }
 

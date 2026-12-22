@@ -8,14 +8,19 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, pinned
         with:
           persist-credentials: false
       - name: Build
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File source\build.ps1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File source\release.ps1
       - name: Test
         shell: pwsh
         run: pwsh -NoProfile -File source\test.ps1 -Launcher
+      - name: Test the Setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pwsh -NoProfile -File source\test-setup.ps1

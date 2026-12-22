@@ -23,6 +23,7 @@ try {
         Show 'sign: the key file is encrypted' ((Get-Content $kf -Raw) -match 'BEGIN ENCRYPTED PRIVATE KEY')
         $r = try { & "$copy\source\sign.ps1" new -KeyFile $kf | Out-Null; 'made' } catch { "$_" }
         Show 'sign: a key is never replaced' ($r -match 'a key already')
+        Show 'sign: check accepts the right key' ("$(& "$copy\source\sign.ps1" check -KeyFile $kf)" -match '^OK')
         & "$copy\source\sign.ps1" sign 9.0.9 -KeyFile $kf | Out-Null
         $sig = Get-Content "$copy\updates\9.0.9.sig" -Raw -ErrorAction SilentlyContinue; $mod = [regex]::Match([IO.File]::ReadAllText("$copy\source\UpdateKey.cs"), '"(.+)"').Groups[1].Value
         Show 'sign: the approval reaches GitHub' ("$(git -C "$tmp\hub" show main:updates/9.0.9.sig)".Trim() -eq "$sig".Trim() -and $sig)
