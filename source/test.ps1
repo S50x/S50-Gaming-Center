@@ -8,38 +8,11 @@ function Show([string]$text, [bool]$pass) {
     $line = "$(if ($pass) { 'PASS' } else { 'FAIL' }) $text"; $line; $script:lines += $line
 }
 try {
-    # ---- sign.ps1 with a throwaway key, in a copy with a pretend GitHub
-    $approval = @()
-    if ($PSVersionTable.PSVersion.Major -ge 7) {
-        $copy = "$tmp\copy"; New-Item -ItemType Directory "$copy\source", "$copy\app" | Out-Null; $kf = "$tmp\key\k.pem"
-        Copy-Item "$here\sign.ps1" "$copy\source"; Copy-Item "$root\app\update.json" "$copy\app"; [IO.File]::WriteAllText("$copy\source\UpdateKey.cs", 'Modulus = "";')
-        git init -q --bare "$tmp\hub"; git init -q -b main $copy; git -C $copy config user.name t; git -C $copy config user.email t@example.invalid; git -C $copy remote add origin "$tmp\hub"
-        git -C $copy add -A 2>$null; git -C $copy commit -q -m a; git -C $copy tag -a v9.0.9 -m t; git -C $copy push -q origin main v9.0.9
-        function Read-Host { param($a, [switch]$AsSecureString) ConvertTo-SecureString $global:S50TestPass -AsPlainText -Force }
-        function Invoke-WebRequest { param($Uri, $OutFile) [IO.File]::WriteAllText($OutFile, 'pretend setup') }
-        $global:S50TestPass = 'short'; $r = try { & "$copy\source\sign.ps1" new -KeyFile $kf | Out-Null; 'made' } catch { "$_" }
-        Show 'sign: a short passphrase makes no key' ($r -match 'too short' -and -not (Test-Path $kf))
-        $global:S50TestPass = [guid]::NewGuid().ToString(); & "$copy\source\sign.ps1" new -KeyFile $kf | Out-Null
-        Show 'sign: the key file is encrypted' ((Get-Content $kf -Raw) -match 'BEGIN ENCRYPTED PRIVATE KEY')
-        $r = try { & "$copy\source\sign.ps1" new -KeyFile $kf | Out-Null; 'made' } catch { "$_" }
-        Show 'sign: a key is never replaced' ($r -match 'a key already')
-        Show 'sign: check accepts the right key' ("$(& "$copy\source\sign.ps1" check -KeyFile $kf)" -match '^OK')
-        & "$copy\source\sign.ps1" sign 9.0.9 -KeyFile $kf | Out-Null
-        $sig = Get-Content "$copy\updates\9.0.9.sig" -Raw -ErrorAction SilentlyContinue; $mod = [regex]::Match([IO.File]::ReadAllText("$copy\source\UpdateKey.cs"), '"(.+)"').Groups[1].Value
-        Show 'sign: the approval reaches GitHub' ("$(git -C "$tmp\hub" show main:updates/9.0.9.sig)".Trim() -eq "$sig".Trim() -and $sig)
-        if ($sig) { $approval = '9.0.9', (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::ASCII.GetBytes('pretend setup')))).Hash, $sig.Trim(), $mod }
-        $global:S50TestPass = 'a wrong passphrase'; $r = try { & "$copy\source\sign.ps1" sign 9.0.9 -KeyFile $kf | Out-Null; 'signed' } catch { "$_" }
-        Show 'sign: a wrong passphrase approves nothing' ($r -ne 'signed')
-        git -C $copy commit -q --allow-empty -m evil; git -C $copy tag -f -a v9.0.9 -m t 2>$null | Out-Null; git -C $copy push -q -f origin v9.0.9; git -C $copy tag -f v9.0.9 HEAD~1 -a -m t 2>$null | Out-Null
-        $r = try { & "$copy\source\sign.ps1" sign 9.0.9 -KeyFile $kf | Out-Null; 'signed' } catch { "$_" }
-        Show 'sign: a version swapped on GitHub is not approved' ($r -match 'not the version made on this PC')
-        Remove-Item function:Read-Host, function:Invoke-WebRequest
-    }
     # ---- the program's own checks
     Copy-Item "$wv\*.dll" $tmp
     & "$fw\csc.exe" /nologo /main:Tests "/out:$tmp\tests.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Core.dll "/r:$fw\System.Web.Extensions.dll" "/r:$wv\Microsoft.Web.WebView2.Core.dll" "/r:$wv\Microsoft.Web.WebView2.WinForms.dll" (Get-ChildItem "$here\*.cs").FullName "$here\tests\Tests.cs"
     New-Item -ItemType Directory "$tmp\work" | Out-Null
-    $out = & "$tmp\tests.exe" "$tmp\work" @approval; $out
+    $out = & "$tmp\tests.exe" "$tmp\work"; $out
     Show "program: $(@($out)[-1])" ($LASTEXITCODE -eq 0)
 
     # ---- the launcher against a planted library

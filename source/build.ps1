@@ -55,7 +55,7 @@ $wv  = Join-Path $root 'app\webview2'
 & $csc /nologo /target:winexe /optimize+ "/out:$out" "/win32icon:$(Join-Path $root 'app\s50.ico')" "/win32manifest:$(Join-Path $here 'app.manifest')" `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Core.dll "/r:$fw\System.Web.Extensions.dll" `
     "/r:$wv\Microsoft.Web.WebView2.Core.dll" "/r:$wv\Microsoft.Web.WebView2.WinForms.dll" `
-    (Join-Path $here 'S50.cs') (Join-Path $here 'Window.cs') (Join-Path $here 'Overlay.cs') (Join-Path $here 'Sensors.cs') (Join-Path $here 'Fans.cs') (Join-Path $here 'Nzxt.cs') (Join-Path $here 'Tasks.cs') (Join-Path $here 'Gaming.cs') (Join-Path $here 'History.cs') (Join-Path $here 'Health.cs') (Join-Path $here 'System.cs') (Join-Path $here 'Popup.cs') (Join-Path $here 'Updater.cs') (Join-Path $here 'Safe.cs') (Join-Path $here 'UpdateKey.cs')
+    (Join-Path $here 'S50.cs') (Join-Path $here 'Window.cs') (Join-Path $here 'Overlay.cs') (Join-Path $here 'Sensors.cs') (Join-Path $here 'Fans.cs') (Join-Path $here 'Nzxt.cs') (Join-Path $here 'Tasks.cs') (Join-Path $here 'Gaming.cs') (Join-Path $here 'History.cs') (Join-Path $here 'Health.cs') (Join-Path $here 'System.cs') (Join-Path $here 'Popup.cs') (Join-Path $here 'Updater.cs') (Join-Path $here 'Safe.cs')
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 # the WebView2 dlls must sit next to the exe (or be found through the app config); copy them beside it
 Copy-Item (Join-Path $wv '*.dll') (Join-Path $root 'app') -Force

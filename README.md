@@ -40,7 +40,6 @@ launcher in C and needs Microsoft C++; without it start `app\S50.exe` directly. 
 | `source\Health.cs` | alerts, and the one-second loop behind energy, dust and alerts |
 | `source\Updater.cs` | checks the GitHub releases and runs the new Setup when asked |
 | `source\launcher.c` | `S50 Gaming Center.exe`: starts `app\S50.exe` with a clean environment |
-| `source\sign.ps1` | the update key: makes it once, approves each version |
 | `source\test.ps1` | security tests, also run by GitHub before every release |
 | `source\release.ps1` | builds the app and its Setup (`source\setup.iss`, Inno Setup 6) |
 | `source\Popup.cs` | the app's own corner notification (Windows toasts are off on this PC) |
@@ -70,10 +69,9 @@ powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\app\S50.exe'
 2. Push a tag `v<version>`. GitHub builds the Setup and publishes the release (`.github\workflows\release.yml`).
    The tag message becomes the notes shown in the app. GitHub also runs the tests first.
    Without a PC: Actions > release > Run workflow on `main` does the same and makes the tag.
-3. Approve it: `pwsh -File source\sign.ps1 sign <version>` and type the passphrase. Until then S50 offers it to nobody.
 
 S50 looks at the project in `app\update.json` once a day and tells when a newer version is out. **Update now** downloads the
-new Setup from that project's release, compares its SHA-256 with the approved one, and runs it. The Setup closes S50,
+new Setup from that project's release, compares its SHA-256 with the one GitHub gives, and runs it. The Setup closes S50,
 installs the new version and opens it again.
 
 ## Installing
@@ -85,7 +83,8 @@ S50 runs as administrator, so nothing a normal program can change may steer it (
 - its data is in `%ProgramData%\S50GamingCenter`, writable by administrators only (without admin rights: `%APPDATA%`)
 - the no-prompt start task only exists for the copy the Setup puts in Program Files
 - the page may only load S50's own files, and only that page can give commands
-- an update must be approved with the owner's key (`updates\<version>.sig`), which GitHub never has, and is downloaded into the program folder
+- an update comes only from this project's releases, must match the SHA-256 GitHub gives, and is downloaded into the program folder.
+  There is no second key: whoever can publish here can update every S50, so keep two-factor sign-in on for the GitHub account
 - the launcher keeps settings of the user from loading other libraries into the elevated program (.NET profilers)
 
 ## Notes
