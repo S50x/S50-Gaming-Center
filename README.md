@@ -22,7 +22,8 @@ launcher in C and needs Microsoft C++; without it start `app\S50.exe` directly. 
 | Drive health, temperature, life, data written | Windows Storage (WMI) + the NVMe health log, read only |
 | Game sizes | Steam `appmanifest` and Epic `.item` files |
 | Newest NVIDIA driver | NVIDIA's driver search, once a day (can be turned off) |
-| CPU temp/power, board fans | `app\lib\LibreHardwareMonitorLib.dll` 0.9.6 (MPL-2.0) + PawnIO driver; needs admin. Log: `%ProgramData%\S50GamingCenter\log.txt` |
+| CPU temp/power (AMD and Intel), board fans | `app\lib\LibreHardwareMonitorLib.dll` 0.9.6 (MPL-2.0) + PawnIO driver; needs admin. Log: `%ProgramData%\S50GamingCenter\log.txt` |
+| NZXT fans | USB, no driver. Smart Device V1 / V2, Grid+ V3, RGB & Fan Controller, Control Hub, Kraken X2 / X3 / Z3 / 2023 / Elite. Only shown, not controlled, while NZXT CAM is open |
 
 ## Layout
 | Path | |
@@ -32,6 +33,7 @@ launcher in C and needs Microsoft C++; without it start `app\S50.exe` directly. 
 | `source\Sensors.cs` | all hardware readings |
 | `source\Overlay.cs` | floating overlay (from RX16) |
 | `source\Fans.cs` | fan engine (profiles, curves, safety floors, emergency 100 %), auto silent mode |
+| `source\Nzxt.cs` | NZXT fan hubs and Kraken coolers |
 | `source\Gaming.cs` | game detection, FPS reader, bottleneck detector, gaming mode (undone via `restore.json` after a crash) |
 | `source\Tasks.cs` | scheduled tasks: `S50GamingCenter\Launch` (elevated, no UAC) and `\Startup` |
 | `source\History.cs` | session reports, energy per day, dust detector |

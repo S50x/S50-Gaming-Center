@@ -10,6 +10,12 @@ static class Tests
     static readonly byte[] file = Encoding.ASCII.GetBytes("pretend setup");
     class C { public int def; public float last; public void SetSoftware(float v) { last = v; } public void SetDefault() { def++; } }
 
+    class Usb : MemoryStream
+    {
+        public List<string> Sent = new List<string>(); public bool Broken;
+        public override void Write(byte[] b, int o, int n) { if (Broken) throw new IOException("gone"); Sent.Add(BitConverter.ToString(b, o, n)); }
+    }
+
     static int Main(string[] a)
     {
         App.Config = new Dictionary<string, object> { { "lang", "en" } };
@@ -30,6 +36,42 @@ static class Tests
 
         var ck = new HwReading(); foreach (var n in new[] { "Core #7=3988", "Core #1=5225", "Core #1 (Effective)=5400", "Cores (Average)=5300", "Bus Speed=9000", "Core #2=NaN", "Core #8=3458" }) ck.AddClock(n.Split('=')[0], double.Parse(n.Split('=')[1], System.Globalization.CultureInfo.InvariantCulture));
         T("the CPU clock is the fastest core's", ck.CpuClock == 5225);
+
+        // ---- Intel CPUs: the names LibreHardwareMonitor gives them
+        Func<string, double?> temp = list => { var r = new HwReading(); foreach (var n in list.Split(';')) r.AddCpuTemp(n.Split('=')[0].TrimStart('*'), double.Parse(n.Split('=')[1]), n[0] == '*'); return r.CpuTemp; };
+        T("Intel: the package temperature", temp("Core Max=71;Core Average=60;CPU Core #1=71;CPU Core #1 Distance to TjMax=29;CPU Package=72;*CPU=50") == 72);
+        T("old Intel: the hottest core", temp("CPU Core #1=48;CPU Core #2=55;CPU Core #3=51;CPU Core #2 Distance to TjMax=95") == 55 && temp("CPU Core=44") == 44);
+        T("a CPU the library does not know: the board's sensor", temp("*System=35;*CPU=52;*Temperature #1=90") == 52 && temp("*System=35") == null);
+        T("AMD: still Tctl/Tdie", temp("CCD1 (Tdie)=80;Core (Tctl)=70;Core (Tctl/Tdie)=65;*CPU=50") == 65);
+        var ic = new HwReading(); foreach (var n in new[] { "Bus Speed=9000", "CPU Core #1=4771", "P-Core #2=5700", "E-Core #9=4400", "CPU Core #1 (Effective)=9000" }) ic.AddClock(n.Split('=')[0], double.Parse(n.Split('=')[1]));
+        T("Intel: the clock is the fastest core's", ic.CpuClock == 5700);
+
+        // ---- NZXT hubs, with a pretend device
+        var usb = new Usb(); var hub = new NzxtHub(0x2006, "/nzxt/2006/0", usb); var none = new HwReading(); hub.Read(none, false);
+        T("NZXT: the hub is started, nothing shown before it answers", none.Channels.Count == 0 && usb.Sent.SequenceEqual(new[] { "60-02-01-E8-03-01-E8-03", "60-03" }));
+        var rep = new byte[64]; rep[0] = 0x67; rep[1] = 2; rep[16] = 2; rep[17] = 1; rep[24] = 0x4C; rep[25] = 4; rep[26] = 0x20; rep[27] = 3; rep[40] = 40; rep[41] = 35;
+        hub.Report(new byte[64], 64); hub.Report(rep, 20); hub.Report(rep, 64);
+        var nz = new HwReading { CpuTemp = 95 }; hub.Read(nz, false);
+        T("NZXT: speeds are read", nz.Channels.Count == 3 && nz.Channels[0].Rpm == 1100 && nz.Channels[1].Rpm == 800 && nz.Channels[0].Pct == 40);
+        usb.Sent.Clear(); var eng = new FanEngine(); eng.Tick(nz, 40, "balanced", false, new FanSettings());
+        T("NZXT: too hot, connected fans at 100 %", usb.Sent.SequenceEqual(new[] { "62-01-01-64-00-00", "62-01-02-00-64-00" }));
+        usb.Sent.Clear(); eng.ReleaseAll();
+        T("NZXT: a safe speed is left behind", usb.Sent.OrderBy(q => q).SequenceEqual(new[] { "62-01-01-3C-00-00", "62-01-02-00-3C-00" }));
+        eng.Tick(nz, 40, "balanced", false, new FanSettings()); usb.Sent.Clear();
+        nz = new HwReading { CpuTemp = 95 }; hub.Read(nz, true); eng.Tick(nz, 40, "full", false, new FanSettings()); eng.ReleaseAll();
+        T("NZXT: nothing is written while CAM is open", nz.Channels.Count == 3 && nz.Channels[0].Rpm == 1100 && usb.Sent.Count == 0);
+        nz = new HwReading { CpuTemp = 50 }; hub.Read(nz, false); eng.Tick(nz, 40, "full", false, new FanSettings()); usb.Sent.Clear();
+        for (int i = 0; i < 3; i++) hub.Read(new HwReading(), false);
+        T("NZXT: a forgotten speed is sent again", usb.Sent.Count == 2);
+        var grid = new NzxtHub(0x1711, "/nzxt/1711/0", usb); var g1 = new byte[21]; g1[0] = 4; g1[3] = 3; g1[4] = 0x84; g1[15] = 0x52; grid.Report(g1, 21); g1[15] = 0xF2; grid.Report(g1, 21);
+        nz = new HwReading(); grid.Read(nz, true);
+        T("NZXT Grid+: fan 6 is read, a wrong number is ignored", nz.Channels.Count == 1 && nz.Channels[0].Id == "/nzxt/1711/0/fan/5" && nz.Channels[0].Rpm == 900 && BitConverter.ToString(NzxtHub.SpeedMessage(true, false, 5, 70)) == "02-4D-05-00-46");
+        T("NZXT Control Hub: the fifth fan", NzxtHub.Fans(0x2022) == 5 && BitConverter.ToString(NzxtHub.SpeedMessage(false, true, 4, 70)) == "62-01-10-00-00-00-00-46");
+        usb.Broken = true; try { hub.Set(0, 50); } catch (IOException) { }
+        T("NZXT: an unplugged hub is noticed", hub.Dead);
+        var kr = new C(); var ke = new FanEngine(); var khw = new HwReading { CpuTemp = 50 }; khw.Channels.Add(new FanChannel { Id = "k", Name = "pump", Kind = "pump", Control = kr, Rpm = 2000, Pct = 60, Safe = 80 });
+        ke.Tick(khw, 40, "balanced", false, new FanSettings()); ke.ReleaseAll();
+        T("Kraken: the pump is left at a safe speed", kr.last == 80 && kr.def == 0);
 
         // ---- updates
         string sha, other, key, wrongKey; Func<string, string, string> sign;

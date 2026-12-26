@@ -3,6 +3,7 @@
 //   CPU  : load from GetSystemTimes; clock of the fastest core from LibreHardwareMonitor. Without it: the average of
 //          all cores from the "Processor Information" counters, which is lower because sleeping cores count too
 //   Temps/fans/CPU power: LibreHardwareMonitorLib.dll in app\lib (needs admin + the PawnIO driver)
+//   NZXT fan hubs and coolers: Nzxt.cs
 //   RAM, disks, network, ping, top processes: plain Windows APIs
 using System;
 using System.Collections;
@@ -72,7 +73,7 @@ class Sensors
                 string preset = Gaming.FanOverride ?? fs.Preset;
                 var chans = fans.Tick(hw, g.ContainsKey("temp") ? Convert.ToDouble(g["temp"]) : (double?)null, preset, silentReason != "", fs);
                 d["fanCtl"] = new Dictionary<string, object> {
-                    { "available", hw != null && hw.Channels.Count > 0 }, { "admin", Log.IsAdmin }, { "lhm", lhm.Error },
+                    { "available", hw != null && hw.Channels.Count > 0 }, { "admin", Log.IsAdmin }, { "lhm", lhm.Error }, { "cam", lhm.CamBlocks },
                     { "preset", fs.Preset }, { "gameFans", Gaming.FanOverride ?? "" }, { "silent", silentReason }, { "emergency", fans.Emergency },
                     { "idle", Math.Round(SilentMode.IdleMinutes(), 1) }, { "channels", chans },
                     { "temps", hw != null ? (object)hw.Temps : new Dictionary<string, double>() } };
@@ -87,6 +88,7 @@ class Sensors
                 }
                 else d["hwSource"] = "";
                 d["cpu"] = c;
+                d["need"] = hw != null && hw.CpuTemp.HasValue ? "" : lhm.Need();
                 d["gpu"] = g;
                 d["ram"] = Ram();
                 var n = net.Read();
@@ -433,11 +435,27 @@ class HwReading
     public List<FanChannel> Channels = new List<FanChannel>();
     public Dictionary<string, double> Temps = new Dictionary<string, double>();
 
+    int tempRank;
+
+    // AMD calls it "Core (Tctl/Tdie)"; Intel "CPU Package" (2011 and later) with "Core Max", older ones only have
+    // "CPU Core #1"... A CPU too new for the library has none of these: then the motherboard's own CPU sensor is used.
+    // "CPU Core #1 Distance to TjMax" counts down to the limit and is not a temperature.
+    public void AddCpuTemp(string name, double t, bool board)
+    {
+        if (!(t > 0 && t < 150)) return;
+        int rank = board ? (name == "CPU" || name == "CPU Core" || name == "CPU Package" || name == "CPU (PECI)" ? 1 : 0)
+            : name.StartsWith("Core (Tctl/Tdie)") ? 6 : name.Contains("Tctl") ? 5 : name == "CPU Package" ? 4 : name == "Core Max" || name == "CPU Cores" ? 3 : IsCore(name) ? 2 : 0;
+        if (rank == 0 || rank < tempRank || (rank == tempRank && !(rank == 2 && t > CpuTemp))) return;
+        CpuTemp = t; tempRank = rank;
+    }
+
+    // AMD "Core #3", Intel "CPU Core #3", 12th generation and later "P-Core #3" and "E-Core #3", one core "CPU Core"
+    static bool IsCore(string name) { return System.Text.RegularExpressions.Regex.IsMatch(name, @"^((CPU |P-|E-)?Core #\d+|CPU Core)$"); }
+
     // "Core #3" is a core's real clock; "Core #3 (Effective)" and "Cores (Average)" are averages
     public void AddClock(string name, double mhz)
     {
-        int n;
-        if (name.StartsWith("Core #") && int.TryParse(name.Substring(6), out n) && mhz > 0 && mhz < 10000 && !(CpuClock >= mhz)) CpuClock = mhz;
+        if (IsCore(name) && mhz > 0 && mhz < 10000 && !(CpuClock >= mhz)) CpuClock = mhz;
     }
 
     public void AddFan(string name, double rpm)
@@ -453,16 +471,41 @@ class Lhm
 {
     object computer;
     readonly string dll;
-    bool tried, dumped;
+    bool tried, dumped, pawnAtStart;
+    Nzxt nzxt;
+    DateTime pawnChecked; bool pawn;
     public string Error = "missing";
 
     // Only remember the path here: Computer.Open() scans the SMBus, Super I/O and disks and can take
     // several seconds, so it runs on the sensor thread (first Read), never before the window opens.
     public Lhm(string path) { dll = path; }
 
+    public bool CamBlocks { get { return nzxt != null && nzxt.CamBlocks; } }
+
+    static bool PawnInstalled()
+    {
+        foreach (var view in new[] { Microsoft.Win32.RegistryView.Registry64, Microsoft.Win32.RegistryView.Registry32 })
+            try
+            {
+                using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, view))
+                using (var k = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO"))
+                    if (k != null) return true;
+            }
+            catch { }
+        return false;
+    }
+
+    // why there is no CPU temperature: admin | pawnio (not installed) | restart (installed while S50 was open) | "" (not known)
+    public string Need()
+    {
+        if (!Log.IsAdmin) return "admin";
+        if (DateTime.UtcNow - pawnChecked > TimeSpan.FromSeconds(5)) { pawnChecked = DateTime.UtcNow; pawn = PawnInstalled(); }
+        return !pawn ? "pawnio" : !pawnAtStart ? "restart" : "";
+    }
+
     void Init()
     {
-        tried = true;
+        tried = true; pawnAtStart = PawnInstalled();
         if (!File.Exists(dll)) return;
         string dir = Path.GetDirectoryName(dll);
         // resolve LHM's dependencies from app\lib by simple name (e.g. BlackSharp.Core 1.0.4 -> the 1.0.7 we ship)
@@ -482,13 +525,15 @@ class Lhm
             t.GetProperty("IsGpuEnabled").SetValue(computer, true, null);
             t.GetMethod("Open", Type.EmptyTypes).Invoke(computer, null);
             Error = "";
-            Log.Write("LHM opened in " + sw.ElapsedMilliseconds + " ms, admin=" + Log.IsAdmin);
+            Log.Write("LHM opened in " + sw.ElapsedMilliseconds + " ms, admin=" + Log.IsAdmin + ", PawnIO=" + pawnAtStart);
+            nzxt = new Nzxt(asm, dir, t.GetField("_settings", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(computer));
         }
         catch (Exception e) { computer = null; Error = (e.InnerException ?? e).Message; Log.Write("LHM failed: " + (e.InnerException ?? e)); }
     }
 
     public void Close()
     {
+        if (nzxt != null) nzxt.Close();
         try { if (computer != null) computer.GetType().GetMethod("Close").Invoke(computer, null); } catch { }
     }
 
@@ -501,22 +546,24 @@ class Lhm
             var r = new HwReading { Source = "LibreHardwareMonitor" };
             var dump = dumped ? null : new StringBuilder("LHM sensors:\r\n");
             foreach (var hw in (IEnumerable)computer.GetType().GetProperty("Hardware").GetValue(computer, null))
-                Walk(hw, r, dump);
+                Walk(hw, r, dump, false);
+            if (nzxt != null) nzxt.Read(r, dump);
             if (dump != null) { dumped = true; Log.Write(dump.ToString()); }
             return r.CpuTemp.HasValue || r.Fans.Count > 0 || r.Channels.Count > 0 ? r : null;
         }
         catch (Exception e) { Log.Write("LHM read: " + e.Message); return null; }
     }
 
-    static void Walk(object hw, HwReading r, StringBuilder dump)
+    public static void Walk(object hw, HwReading r, StringBuilder dump, bool locked)
     {
         var t = hw.GetType();
         t.GetMethod("Update").Invoke(hw, null);
         string hwType = t.GetProperty("HardwareType").GetValue(hw, null).ToString();
-        if (dump != null) dump.AppendLine("[" + hwType + "] " + t.GetProperty("Name").GetValue(hw, null));
+        string hwName = (string)t.GetProperty("Name").GetValue(hw, null);
+        if (dump != null) dump.AppendLine("[" + hwType + "] " + hwName);
         var fanRpm = new Dictionary<int, double>();
         var ctl = new List<object[]>();   // index, name, control, value
-        bool gpu = hwType.StartsWith("Gpu");
+        bool gpu = hwType.StartsWith("Gpu"), cooler = hwType == "Cooler";   // cooler: a Kraken, from Nzxt.cs
         foreach (var s in (IEnumerable)t.GetProperty("Sensors").GetValue(hw, null))
         {
             var st = s.GetType();
@@ -525,24 +572,26 @@ class Lhm
             int index = (int)st.GetProperty("Index").GetValue(s, null);
             var val = (float?)st.GetProperty("Value").GetValue(s, null);
             if (dump != null) dump.AppendLine("   " + type + " | " + name + " = " + (val.HasValue ? val.Value.ToString("0.##") : "null"));
-            if (type == "Control" && (hwType == "SuperIO" || gpu))
+            if (type == "Control" && (hwType == "SuperIO" || gpu || cooler))
             {
                 var c = st.GetProperty("Control").GetValue(s, null);
                 if (c != null) ctl.Add(new object[] { index, name, c, val, st.GetProperty("Identifier").GetValue(s, null).ToString() });
                 continue;
             }
             if (!val.HasValue) continue;
-            if (hwType == "Cpu" && type == "Temperature" && (name.StartsWith("Core (Tctl/Tdie)") || (!r.CpuTemp.HasValue && name.Contains("Tctl"))))
-                r.CpuTemp = val.Value;
-            else if (hwType == "Cpu" && type == "Power" && name == "Package") r.CpuPower = val.Value;
+            if (hwType == "Cpu" && type == "Temperature") r.AddCpuTemp(name, val.Value, false);
+            else if (hwType == "Cpu" && type == "Power" && (name == "Package" || name == "CPU Package")) r.CpuPower = val.Value;
             else if (hwType == "Cpu" && type == "Clock") r.AddClock(name, val.Value);
-            else if ((hwType == "SuperIO" || gpu) && type == "Fan")
+            else if ((hwType == "SuperIO" || gpu || cooler) && type == "Fan")
             {
                 fanRpm[index] = val.Value;
-                if (!gpu) r.AddFan(name, val.Value);
+                if (!gpu) r.AddFan(cooler ? hwName + " " + name.ToLowerInvariant() : name, val.Value);
+                if (cooler && name == "Fans" && !(r.CpuFan > 0)) r.CpuFan = val.Value;
             }
+            else if (cooler && type == "Temperature" && name == "Liquid") r.Temps["liquid"] = val.Value;
             else if (hwType == "SuperIO" && type == "Temperature")
             {
+                r.AddCpuTemp(name, val.Value, true);
                 string k = name == "System" ? "system" : name == "VRM MOS" ? "vrm" : name == "Chipset" ? "chipset" : null;
                 if (k != null) r.Temps[k] = val.Value;
             }
@@ -552,11 +601,13 @@ class Lhm
             int idx = (int)c[0]; string name = (string)c[1]; double rpm;
             string n = name.ToLowerInvariant();
             r.Channels.Add(new FanChannel {
-                Id = (string)c[4], Name = gpu ? "GPU " + name.Replace("GPU ", "") : name, Control = c[2],
-                Kind = gpu ? "gpu" : n.StartsWith("cpu") ? "cpu" : n.Contains("pump") ? "pump" : "sys",
+                Id = (string)c[4], Name = gpu ? "GPU " + name.Replace("GPU ", "") : cooler ? hwName + " " + n.Replace(" control", "") : name, Control = c[2],
+                // these keep the last speed for good; the older Kraken X goes back to its own curve by itself
+                Safe = cooler && hwName != "NZXT Kraken X" ? (n.Contains("pump") ? 80 : NzxtHub.SafeSpeed) : (double?)null, Locked = locked,
+                Kind = gpu ? "gpu" : n.StartsWith("cpu") || (cooler && n.StartsWith("fans")) ? "cpu" : n.Contains("pump") ? "pump" : "sys",
                 Pct = (float?)c[3], Rpm = fanRpm.TryGetValue(idx, out rpm) ? rpm : (double?)null });
         }
-        foreach (var sub in (IEnumerable)t.GetProperty("SubHardware").GetValue(hw, null)) Walk(sub, r, dump);
+        foreach (var sub in (IEnumerable)t.GetProperty("SubHardware").GetValue(hw, null)) Walk(sub, r, dump, locked);
     }
 }
 

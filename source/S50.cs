@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.9";
+    public const string Version = "0.0.10";
     // The program is app\S50.exe. "S50 Gaming Center.exe" above it starts it with a clean environment (launcher.c), so
     // everything that starts S50 again must go through Exe.
     public static readonly string Root = Path.GetDirectoryName(Path.GetDirectoryName(Application.ExecutablePath)) ?? "";
@@ -240,6 +240,9 @@ static class App
                 break;
             case "elevate":
                 Elevate();
+                return;
+            case "pawnio":
+                Safe.ShellOpen("https://pawnio.eu/");
                 return;
             case "game":
                 UpdateGame(m["v"] as Dictionary<string, object>);

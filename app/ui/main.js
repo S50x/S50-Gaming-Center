@@ -19,7 +19,7 @@ const FT={
   sources:{auto:'Auto',cpu:'CPU temp',gpu:'GPU temp',max:'Hotter of CPU / GPU'},
   kinds:{cpu:'CPU fan',pump:'AIO pump',sys:'Case fan',gpu:'Graphics card'},
   st:{active:'Fan control active',idle:'Silent mode — PC idle',night:'Silent mode — night',emergency:'Too hot — all fans at 100 %',bios:'Fans controlled by the BIOS',none:'No controllable fans found'},
-  tn:{cpu:'CPU',gpu:'GPU',vrm:'VRM',chipset:'Chipset',system:'System'},notConn:'Not connected',driver:'BIOS / driver',min:'min',floor:'minimum'},
+  tn:{cpu:'CPU',gpu:'GPU',vrm:'VRM',chipset:'Chipset',system:'System',liquid:'Liquid'},camOpen:'NZXT CAM is open and runs the NZXT fans. Close it to control them here.',notConn:'Not connected',driver:'BIOS / driver',min:'min',floor:'minimum'},
  ar:{fanProfile:'وضع المراوح',temps:'الحرارة',fanList:'المراوح',showUnconnected:'إظهار المنافذ الفاضية',silentTitle:'الوضع الصامت التلقائي',
   silentIdle:'لما يكون الجهاز فاضي',silentIdleD:'ما فيه حركة ماوس أو كيبورد والضغط واطي. يوقف أول ما تلمس الماوس.',
   silentNight:'بالليل',silentNightD:'بين هالوقتين، إلا إذا فيه لعبة أو شغل ثقيل.',silentDim:'خفّف الإضاءة بعد',silentDimD:'يشتغل لما نضيف التحكم بالإضاءة.',
@@ -29,7 +29,7 @@ const FT={
   sources:{auto:'تلقائي',cpu:'حرارة المعالج',gpu:'حرارة الكرت',max:'الأحر من المعالج والكرت'},
   kinds:{cpu:'مروحة المعالج',pump:'مضخة التبريد المائي',sys:'مروحة الكيسة',gpu:'كرت الشاشة'},
   st:{active:'التحكم بالمراوح شغال',idle:'الوضع الصامت — الجهاز فاضي',night:'الوضع الصامت — الليل',emergency:'الحرارة عالية — كل المراوح 100٪',bios:'المراوح بيد البايوس',none:'ما لقيت مراوح أقدر أتحكم فيها'},
-  tn:{cpu:'المعالج',gpu:'الكرت',vrm:'VRM',chipset:'الشيبست',system:'اللوحة'},notConn:'مو موصولة',driver:'البايوس / التعريف',min:'دقيقة',floor:'الحد الأدنى'}};
+  tn:{cpu:'المعالج',gpu:'الكرت',vrm:'VRM',chipset:'الشيبست',system:'اللوحة',liquid:'السائل'},camOpen:'برنامج NZXT CAM مفتوح وماسك مراوح NZXT. اقفله عشان تتحكم فيها من هنا.',notConn:'مو موصولة',driver:'البايوس / التعريف',min:'دقيقة',floor:'الحد الأدنى'}};
 const GT={
  en:{gNone:'No game running',gIdleT:'Start a game and it shows up here by itself. FPS appears a few seconds later.',gNoPm:'PresentMon is missing from app\\presentmon, so FPS can’t be read.',gNoAdmin:'Turn on admin mode from the Fans page to read FPS.',
   gLow:'1 % low',gMs:'Frame time',gBusy:'GPU busy',gWait:'Measuring…',gBack:'The game is in the background. The verdict comes back when you return to it.',
@@ -58,7 +58,7 @@ const GT={
 const T={
  en:{tagline:'Gaming center',sensors:'Sensor source',dash:'Dashboard',gaming:'Gaming',fans:'Fans',rgb:'Lighting',power:'Power',storage:'Storage',sessions:'Sessions',settings:'Settings',
   cpu:'CPU',gpu:'GPU',ram:'RAM',network:'Network',ping:'Ping',temp:'Temperature',clock:'Clock',power_:'Power',fan:'Fan',load:'Load',topProcs:'Top processes',ramCol:'RAM',
-  needHwTitle:'CPU temperature and board fans need a sensor source',needHwBody:'Reading them needs the PawnIO driver (pawnio.eu) and administrator mode. Everything else on this page is live.',
+  needHwTitle:'CPU temperature and board fans need a sensor source',needHw:{admin:'They can only be read in administrator mode.',pawnio:'They need PawnIO, a small free driver. Install it, then close S50 from its icon next to the clock and open it again.',restart:'PawnIO is installed. Close S50 from its icon next to the clock and open it again.'},getPawn:'Get PawnIO',
   general:'General',language:'Language',languageD:'Interface language and direction',startup:'Start with Windows',startupD:'Starts in the tray when you sign in',
   overlay:'Floating overlay',ovShow:'Show overlay',ovPos:'Position',ovLayout:'Layout',ovOpacity:'Background opacity',ovScale:'Size',ovLock:'Lock in place',ovLockD:'Clicks pass through to the game',ovItems:'Shown values',
   about:'About',soonBody:'This page is being built.',phase:'Phase',
@@ -67,7 +67,7 @@ const T={
   none:'Not set up yet'},
  ar:{tagline:'مركز القيمنق',sensors:'مصدر الحساسات',dash:'لوحة المعلومات',gaming:'القيمنق',fans:'المراوح',rgb:'الإضاءة',power:'الطاقة',storage:'التخزين',sessions:'الجلسات',settings:'الإعدادات',
   cpu:'المعالج',gpu:'كرت الشاشة',ram:'الرام',network:'الشبكة',ping:'البنق',temp:'الحرارة',clock:'التردد',power_:'الواط',fan:'المروحة',load:'الضغط',topProcs:'البرامج الأكثر استهلاكًا',ramCol:'الرام',
-  needHwTitle:'حرارة المعالج ومراوح اللوحة تحتاج مصدر حساسات',needHwBody:'قراءتها تحتاج تعريف PawnIO (pawnio.eu) ووضع المسؤول. باقي الصفحة كلها قراءات حية.',
+  needHwTitle:'حرارة المعالج ومراوح اللوحة تحتاج مصدر حساسات',needHw:{admin:'ما تنقرأ إلا في وضع المدير.',pawnio:'تحتاج PawnIO، تعريف صغير ومجاني. ثبّته، وبعدها اقفل S50 من أيقونته جنب الساعة وافتحه من جديد.',restart:'تعريف PawnIO مثبّت. اقفل S50 من أيقونته جنب الساعة وافتحه من جديد.'},getPawn:'تنزيل PawnIO',
   general:'عام',language:'اللغة',languageD:'لغة الواجهة واتجاهها',startup:'التشغيل مع ويندوز',startupD:'يشتغل جنب الساعة أول ما تسجّل دخول',
   overlay:'الشاشة العائمة',ovShow:'إظهار الشاشة العائمة',ovPos:'المكان',ovLayout:'الترتيب',ovOpacity:'شفافية الخلفية',ovScale:'الحجم',ovLock:'تثبيت المكان',ovLockD:'الضغطات تعدّي للعبة',ovItems:'القيم المعروضة',
   about:'عن البرنامج',soonBody:'هذي الصفحة قيد البناء.',phase:'المرحلة',
@@ -120,7 +120,7 @@ function render(s){
   gauge($('gCpu'),c.load,'var(--amd)',Math.round(c.load||0)+'%',t('load'));
   setBar('bCpuT',c.temp);txt('vCpuT',c.temp!=null?c.temp+'°':'—');$('vCpuT').style.color=tCol(c.temp);
   setBar('bCpuC',pctOf(c.clock,c.maxClock));txt('vCpuC',c.clock?c.clock+' MHz':'—');
-  setBar('bCpuP',pctOf(c.power,162));txt('vCpuP',c.power!=null?c.power+' W':'—');
+  setBar('bCpuP',pctOf(c.power,/Intel/.test(c.name)?253:162));txt('vCpuP',c.power!=null?c.power+' W':'—');
   setBar('bCpuF',pctOf(c.fan,2500));txt('vCpuF',c.fan!=null?c.fan+' RPM':'—');
   gauge($('gGpu'),g.load,'var(--nv)',(g.load??0)+'%',t('load'));
   setBar('bGpuT',g.temp);txt('vGpuT',g.temp!=null?g.temp+'°':'—');$('vGpuT').style.color=tCol(g.temp);
@@ -137,7 +137,8 @@ function render(s){
   $('fansCard').classList.toggle('hidden',!fans.length);
   put($('fans'),fans.map(f=>`<div class="fan"><span class="dim">${esc(f.name)}</span><b>${f.rpm} <span class="dim" style="font-size:11px">RPM</span></b></div>`).join(''));
   txt('srcName',s.hwSource||t('none'));
-  $('hwNotice').classList.toggle('hidden',!!s.hwSource);
+  const need=s.need||'';$('hwNotice').classList.toggle('hidden',!need);
+  if(need){txt('needHwText',t('needHw')[need]);txt('needHwBtn',need==='admin'?t('enableAdmin'):t('getPawn'));$('needHwBtn').classList.toggle('hidden',need==='restart');$('needHwBtn').onclick=()=>send({cmd:need==='admin'?'elevate':'pawnio'})}
   const ps=(s.procs||[]).slice().sort((a,b)=>b[sortKey]-a[sortKey]).slice(0,8);
   put($('procs'),ps.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.cpu}%</td><td class="n">${p.gpu}%</td><td class="n">${p.ram>=1024?(p.ram/1024).toFixed(1)+' GB':p.ram+' MB'}</td></tr>`).join(''));
   document.querySelectorAll('th[data-sort]').forEach(h=>h.classList.toggle('sorted',h.dataset.sort===sortKey));
@@ -162,19 +163,20 @@ function renderFans(s){
   if(fc.emergency)pills.push(`<span class="pill bad">${st.emergency}</span>`);
   if(fc.silent)pills.push(`<span class="pill warn">${st[fc.silent]}</span>`);
   if(fc.gameFans)pills.push(`<span class="pill warn">${t('gFanNote')}: ${t('presets')[fc.gameFans][0]}</span>`);
+  if(fc.cam)pills.push(`<span class="pill warn">${t('camOpen')}</span>`);
   if(!fc.available)pills.push(`<span class="pill">${st.none}</span>`);
   else if(preset==='bios')pills.push(`<span class="pill">${st.bios}</span>`);
   else pills.push(`<span class="pill ok">${st.active}</span>`);
   put($('fanStatus'),pills.join(''));
   const tp=Object.assign({cpu:(s.cpu||{}).temp,gpu:(s.gpu||{}).temp},fc.temps||{}),tn=t('tn');
-  put($('fanTemps'),['cpu','gpu','vrm','chipset','system'].map(k=>`<div><span class="dim">${tn[k]}</span><b style="color:${tCol(tp[k])}">${tp[k]!=null?Math.round(tp[k])+'°':'—'}</b></div>`).join(''));
+  put($('fanTemps'),['cpu','gpu','vrm','chipset','system','liquid'].filter(k=>k!=='liquid'||tp[k]!=null).map(k=>`<div><span class="dim">${tn[k]}</span><b style="color:${tCol(tp[k])}">${tp[k]!=null?Math.round(tp[k])+'°':'—'}</b></div>`).join(''));
   const vis=chans.filter(c=>showAll||c.connected);
   const key=lang+'|'+showAll+'|'+vis.map(c=>c.id+':'+(chCfg(c.id).mode||c.mode)).join(',');
   if(key!==fanKey&&!dragging){fanKey=key;buildChannels(vis)}
   vis.forEach(c=>{const row=document.querySelector(`.ch[data-id="${CSS.escape(c.id)}"]`);if(!row)return;
     row.querySelector('.rpm').innerHTML=c.rpm!=null?`${c.rpm} <span>RPM</span>`:'—';
     const pct=c.target??c.pct;row.querySelector('.pctbar i').style.width=(pct||0)+'%';
-    row.querySelector('.pctv').textContent=c.target!=null?Math.round(c.target)+'%':(c.pct!=null?Math.round(c.pct)+'% · '+t('driver'):t('driver'));
+    row.querySelector('.pctv').textContent=c.target!=null?Math.round(c.target)+'%':(c.pct!=null?Math.round(c.pct)+'% · ':'')+(c.locked?'NZXT CAM':t('driver'));
     const cv=row.querySelector('svg.curve');if(cv&&!dragging)drawCurve(cv,c);});
   // silent settings
   const q=fanCfg().silent||{};

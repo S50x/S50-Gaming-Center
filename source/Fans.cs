@@ -15,6 +15,8 @@ class FanChannel
     public string Id, Name, Kind;          // kind: cpu | pump | sys | gpu
     public object Control;                 // LibreHardwareMonitor IControl
     public double? Rpm, Pct;
+    public double? Safe;                   // speed to leave behind when the device has no automatic mode; null = SetDefault
+    public bool Locked;                    // another program drives it: only show it
 }
 
 class FanSettings
@@ -65,7 +67,7 @@ class FanEngine
         { "silent", 70 }, { "balanced", 85 }, { "performance", 100 }, { "full", 100 } };
 
     readonly Dictionary<string, double> applied = new Dictionary<string, double>();   // id -> last % we set
-    readonly Dictionary<string, object> controls = new Dictionary<string, object>();   // id -> IControl we drive
+    readonly Dictionary<string, FanChannel> controls = new Dictionary<string, FanChannel>();   // id -> channel we drive
     double cpuT = double.NaN, gpuT = double.NaN;
     bool emergency;
     int missing;
@@ -116,7 +118,7 @@ class FanEngine
         }
         missing = 0;
         double ct = hw.CpuTemp ?? double.NaN, gt = gpuTemp ?? double.NaN;
-        // smooth the 9800X3D's spiky Tctl so fans don't surge on every boost
+        // smooth the spiky CPU temperature so fans don't surge on every boost
         cpuT = double.IsNaN(cpuT) ? ct : double.IsNaN(ct) ? cpuT : cpuT * 0.7 + ct * 0.3;
         gpuT = double.IsNaN(gpuT) ? gt : double.IsNaN(gt) ? gpuT : gpuT * 0.7 + gt * 0.3;
         if (!emergency && (ct >= 90 || gt >= 85)) { emergency = true; Log.Write("fans: emergency (cpu " + ct + ", gpu " + gt + ")"); }
@@ -131,7 +133,8 @@ class FanEngine
             bool connected = ch.Kind == "gpu" || ch.Kind == "pump" || (ch.Rpm ?? 0) > 0;
             double? target = null;   // null = BIOS / driver decides
 
-            if (connected)
+            if (ch.Locked) { controls.Remove(ch.Id); applied.Remove(ch.Id); }   // let go without a last word
+            else if (connected)
             {
                 if (emergency && (applied.ContainsKey(ch.Id) || mode != "bios")) target = 100;
                 else if (mode == "fixed") target = Num(cfg, "fixed", 50);
@@ -155,7 +158,7 @@ class FanEngine
                 { "target", applied.TryGetValue(ch.Id, out cur) ? (object)Math.Round(cur) : null },
                 { "mode", mode }, { "fixed", Num(cfg, "fixed", 50) }, { "source", Str(cfg, "source", "auto") },
                 { "curve", cfg != null && cfg.ContainsKey("curve") ? cfg["curve"] : null },
-                { "floor", Floor(ch.Kind) } });
+                { "floor", Floor(ch.Kind) }, { "locked", ch.Locked } });
         }
         return ui;
     }
@@ -193,16 +196,22 @@ class FanEngine
         {
             ch.Control.GetType().GetMethod("SetSoftware").Invoke(ch.Control, new object[] { (float)next });
             applied[ch.Id] = next;
-            controls[ch.Id] = ch.Control;
+            controls[ch.Id] = ch;
         }
         catch (Exception e) { Log.Write("fans: set " + ch.Name + " failed: " + (e.InnerException ?? e).Message); }
     }
 
     void Release(string id)
     {
-        object c;
-        if (!controls.TryGetValue(id, out c)) return;
-        try { c.GetType().GetMethod("SetDefault").Invoke(c, null); } catch { }
+        FanChannel ch;
+        if (!controls.TryGetValue(id, out ch)) return;
+        try
+        {
+            var t = ch.Control.GetType();
+            if (ch.Safe.HasValue) t.GetMethod("SetSoftware").Invoke(ch.Control, new object[] { (float)ch.Safe.Value });
+            else t.GetMethod("SetDefault").Invoke(ch.Control, null);
+        }
+        catch { }
         controls.Remove(id); applied.Remove(id);
     }
 
