@@ -69,6 +69,7 @@ powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\app\S50.exe'
 1. Raise `App.Version` in `source\S50.cs` by one (0.0.1, 0.0.2, ...) and commit.
 2. Push a tag `v<version>`. GitHub builds the Setup and publishes the release (`.github\workflows\release.yml`).
    The tag message becomes the notes shown in the app. GitHub also runs the tests first.
+   Without a PC: Actions > release > Run workflow on `main` does the same and makes the tag.
 3. Approve it: `pwsh -File source\sign.ps1 sign <version>` and type the passphrase. Until then S50 offers it to nobody.
 
 S50 looks at the project in `app\update.json` once a day and tells when a newer version is out. **Update now** downloads the

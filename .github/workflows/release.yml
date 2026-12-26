@@ -2,10 +2,16 @@ name: release
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:      # the "Run workflow" button: releases App.Version from main and makes the tag itself
+    inputs:
+      notes:
+        description: What is new (shown in the app)
+        required: true
 permissions:
   contents: write
 jobs:
   release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, pinned
@@ -26,12 +32,21 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          NOTES: ${{ inputs.notes }}
         run: |
-          $version = $env:TAG.TrimStart('v')
+          $button = -not $env:TAG
+          $version = if ($button) { [regex]::Match([IO.File]::ReadAllText("$PWD/source/S50.cs"), 'Version = "(\d+\.\d+\.\d+)"').Groups[1].Value } else { $env:TAG.TrimStart('v') }
+          $tag = "v$version"
           $setup = "release/S50.Gaming.Center.Setup.$version.exe"
-          if (-not (Test-Path $setup)) { throw "App.Version in S50.cs does not match the tag $env:TAG" }
-          git fetch --force origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
-          git tag -l --format='%(contents)' $env:TAG | Set-Content notes.txt
-          gh release create $env:TAG $setup --title "S50 Gaming Center $version" --notes-file notes.txt --verify-tag
+          if (-not (Test-Path $setup)) { throw "App.Version in S50.cs does not match the tag $tag" }
+          if ($button) {
+            if (git ls-remote --tags origin "refs/tags/$tag") { throw "$tag exists already: raise App.Version first" }
+            $env:NOTES | Set-Content notes.txt
+            gh release create $tag $setup --title "S50 Gaming Center $version" --notes-file notes.txt --target $env:GITHUB_SHA
+          } else {
+            git fetch --force origin "refs/tags/$($tag):refs/tags/$($tag)"
+            git tag -l --format='%(contents)' $tag | Set-Content notes.txt
+            gh release create $tag $setup --title "S50 Gaming Center $version" --notes-file notes.txt --verify-tag
+          }
           if ($LASTEXITCODE) { throw 'release failed' }
