@@ -5,7 +5,7 @@ const HT={
   price:'Electricity price per kWh',priceD:'Enter it to see the cost, in your own currency.',cost:'cost',days14:'Last 14 days',inGames:'in games',noEnergy:'The first day is being recorded now.',
   plan:'Windows power plan',planD:'Click one to switch.',cpuS:'CPU',gpuS:'Graphics card',
   drvReading:'Reading the drives…',dTemp:'Temperature',dLife:'Life left',dHours:'Hours on',dWritten:'Written',dRead:'Read',dWrite:'Write',free:'free',noData:'not reported',
-  dh:['Healthy','Needs attention','Failing'],dhU:'Health unknown',gamesT:'Biggest games',gamesD:'Steam and Epic libraries, by size on disk.',noGames:'No Steam or Epic games found.',never:'not played',played:'last played',libQ:'Search your games',libRe:'Refresh',libLoad:'Looking for your games…',libNo:'No games found. Open a game once, or add it from the Gaming page.',libNoQ:'No game with this name.',libPlay:'▶ Play',libGo:'Starting…',libBad:'Could not start it. Press Refresh and try again.',libPc:'On this PC',libNot:'not installed',libGet:'Install',un:'Uninstall',unS:'Steam asks you first, then removes the game.',unE:'Opens your Epic library: press the three dots on the game, then Uninstall.',unT:'Uninstall other programs',unD:'Opens the Windows list of installed programs.',unB:'Open programs',cleanT:'Need space?',cleanD:'Opens the Windows clean-up page. S50 never deletes files by itself.',cleanB:'Open clean-up',
+  dh:['Healthy','Needs attention','Failing'],dhU:'Health unknown',gamesT:'Biggest games',gamesD:'Steam and Epic libraries, by size on disk.',noGames:'No Steam or Epic games found.',never:'not played',played:'last played',libQ:'Search your games',libRe:'Refresh',libLoad:'Looking for your games…',libNo:'No games found. Open a game once, or add it from the Gaming page.',libNoQ:'No game with this name.',libPlay:'▶ Play',libGo:'Starting…',libBad:'Could not start it. Press Refresh and try again.',libPc:'On this PC',libNot:'not installed',libGet:'Install',loT:'Left behind by removed games',loD:'Nothing is chosen for you. What you choose goes to the Recycle Bin.',loNo:'Nothing found.',loLoad:'Looking…',loSave:'May hold your saves',loGo:'Move to Recycle Bin',loSure:'Sure?',loSureS:'Saves too. Sure?',loOk:'Moved to the Recycle Bin.',loBad:'Some could not be moved. Close the game and its store, then try again.',loErr:'Could not read the game folders.',un:'Uninstall',unS:'Steam asks you first, then removes the game.',unE:'Opens your Epic library: press the three dots on the game, then Uninstall.',unT:'Uninstall other programs',unD:'Opens the Windows list of installed programs.',unB:'Open programs',cleanT:'Need space?',cleanD:'Opens the Windows clean-up page. S50 never deletes files by itself.',cleanB:'Open clean-up',
   sEmpty:'No sessions yet',sEmptyD:'Play any game for 2 minutes or more and its report appears here when you close it.',sWeek:'This week',sCount:'Sessions',sMost:'Most played',sHist:'Sessions',cGame:'Game',cWhen:'When',cTime:'Length',cHot:'GPU max',
   sBack:'All sessions',sDel:'Delete',sDelQ:'Delete for good?',avgFps:'Average FPS',low1:'1 % low',length:'Length',energyU:'Energy',maxT:'max',avgT:'avg',vsLast:'vs last time',sameLast:'same as last time',firstTime:'First recorded session of this game',limitT:'What limited the FPS',limN:{gpu:'Graphics card',cpu:'CPU / engine',cap:'FPS limit'},fpsOver:'FPS during the session',tempOver:'Temperatures during the session',noFps:'No FPS was recorded',loads:'Load',watts:'Power',mem:'Memory',minU:'min',hU:'h',
   dustT:'Dust detector',dustD:'Compares how well the coolers work now with your first days, at the same load and allowing for the room’s temperature.',
@@ -18,7 +18,7 @@ const HT={
   price:'سعر الكيلوواط ساعة',priceD:'اكتبه عشان تشوف التكلفة، بعملتك.',cost:'التكلفة',days14:'آخر 14 يوم',inGames:'في الألعاب',noEnergy:'أول يوم ينحسب الحين.',
   plan:'خطة الطاقة في ويندوز',planD:'اضغط على وحدة عشان تحوّل لها.',cpuS:'المعالج',gpuS:'كرت الشاشة',
   drvReading:'أقرأ الهاردات…',dTemp:'الحرارة',dLife:'العمر الباقي',dHours:'ساعات التشغيل',dWritten:'انكتب عليه',dRead:'قراءة',dWrite:'كتابة',free:'فاضي',noData:'ما يعطي قراءة',
-  dh:['سليم','يحتاج انتباه','فيه عطل'],dhU:'الحالة مو معروفة',gamesT:'أكبر الألعاب',gamesD:'من مكتبة Steam و Epic، حسب حجمها.',noGames:'ما لقيت ألعاب Steam أو Epic.',never:'ما انلعبت',played:'آخر لعب',libQ:'ابحث في ألعابك',libRe:'تحديث القائمة',libLoad:'أدوّر على ألعابك...',libNo:'ما لقيت ألعاب. افتح اللعبة مرة، أو أضفها من صفحة القيمنق.',libNoQ:'ما فيه لعبة بهالاسم.',libPlay:'▶ تشغيل',libGo:'يفتح...',libBad:'ما قدرت أشغلها. اضغط تحديث القائمة وجرّب من جديد.',libPc:'على الجهاز',libNot:'مو مثبتة',libGet:'تثبيت',un:'إلغاء التثبيت',unS:'Steam يسألك أول، وبعدها يحذف اللعبة.',unE:'يفتح مكتبة Epic: اضغط النقاط الثلاث عند اللعبة، ثم Uninstall.',unT:'إلغاء تثبيت باقي البرامج',unD:'يفتح قائمة البرامج المثبتة في ويندوز.',unB:'فتح البرامج',cleanT:'تحتاج مساحة؟',cleanD:'يفتح صفحة التنظيف في ويندوز. S50 ما يحذف ملفات من نفسه.',cleanB:'فتح التنظيف',
+  dh:['سليم','يحتاج انتباه','فيه عطل'],dhU:'الحالة مو معروفة',gamesT:'أكبر الألعاب',gamesD:'من مكتبة Steam و Epic، حسب حجمها.',noGames:'ما لقيت ألعاب Steam أو Epic.',never:'ما انلعبت',played:'آخر لعب',libQ:'ابحث في ألعابك',libRe:'تحديث القائمة',libLoad:'أدوّر على ألعابك...',libNo:'ما لقيت ألعاب. افتح اللعبة مرة، أو أضفها من صفحة القيمنق.',libNoQ:'ما فيه لعبة بهالاسم.',libPlay:'▶ تشغيل',libGo:'يفتح...',libBad:'ما قدرت أشغلها. اضغط تحديث القائمة وجرّب من جديد.',libPc:'على الجهاز',libNot:'مو مثبتة',libGet:'تثبيت',loT:'بقايا الألعاب المحذوفة',loD:'ما ينختار شي لحاله، واللي تختاره يروح لسلة المحذوفات.',loNo:'ما فيه بقايا.',loLoad:'أدوّر...',loSave:'ممكن فيه تخزيناتك',loGo:'نقل لسلة المحذوفات',loSure:'متأكد؟',loSureS:'معها تخزينات، متأكد؟',loOk:'انتقلت لسلة المحذوفات.',loBad:'بعضها ما انتقل. اقفل اللعبة والمتجر وجرّب من جديد.',loErr:'ما قدرت أقرأ مجلدات الألعاب.',un:'إلغاء التثبيت',unS:'Steam يسألك أول، وبعدها يحذف اللعبة.',unE:'يفتح مكتبة Epic: اضغط النقاط الثلاث عند اللعبة، ثم Uninstall.',unT:'إلغاء تثبيت باقي البرامج',unD:'يفتح قائمة البرامج المثبتة في ويندوز.',unB:'فتح البرامج',cleanT:'تحتاج مساحة؟',cleanD:'يفتح صفحة التنظيف في ويندوز. S50 ما يحذف ملفات من نفسه.',cleanB:'فتح التنظيف',
   sEmpty:'ما فيه جلسات للحين',sEmptyD:'العب أي لعبة دقيقتين أو أكثر، ويطلع تقريرها هنا لما تقفلها.',sWeek:'هالأسبوع',sCount:'الجلسات',sMost:'أكثر لعبة',sHist:'الجلسات',cGame:'اللعبة',cWhen:'متى',cTime:'المدة',cHot:'أعلى حرارة GPU',
   sBack:'كل الجلسات',sDel:'حذف',sDelQ:'تحذفها نهائيًا؟',avgFps:'متوسط FPS',low1:'أقل 1٪',length:'المدة',energyU:'الكهرباء',maxT:'أعلى',avgT:'متوسط',vsLast:'عن آخر مرة',sameLast:'نفس آخر مرة',firstTime:'أول جلسة مسجلة لهاللعبة',limitT:'وش كان ماسك الـ FPS',limN:{gpu:'كرت الشاشة',cpu:'المعالج / المحرك',cap:'حد FPS'},fpsOver:'الـ FPS خلال الجلسة',tempOver:'الحرارة خلال الجلسة',noFps:'ما انسجل FPS',loads:'الضغط',watts:'الواط',mem:'الذاكرة',minU:'د',hU:'س',
   dustT:'كاشف الغبار',dustD:'يقارن قوة التبريد الحين بأول أيامك، بنفس الضغط، ويحسب حساب حرارة الغرفة.',
@@ -91,7 +91,7 @@ $('pwPrice').onchange=e=>{const v=Math.max(0,parseFloat(e.target.value)||0);cfg.
 
 // ---------------------------------------------------------------- storage
 let games=null,gamesKey='';
-function openStorage(){send({cmd:'games'});gamesKey='';if(state)renderStorage(state)}
+function openStorage(){send({cmd:'games'});if(!loBusy)send({cmd:'leftovers'});renderLeft();gamesKey='';if(state)renderStorage(state)}
 function renderStorage(s){
   const list=s.drives,io=Object.fromEntries((s.io||[]).map(x=>[x.n,x]));
   put($('drives'),!list?`<div class="card dim">${t('drvReading')}</div>`:list.map(d=>{
@@ -106,27 +106,44 @@ function renderStorage(s){
 }
 $('gamesList').onclick=e=>{const b=e.target.closest('[data-s]');if(b)send({cmd:'uninstall',v:{store:b.dataset.s,id:b.dataset.id}})};
 $('btnApps').onclick=()=>send({cmd:'uninstall',v:{store:'Windows'}});
-window.addEventListener('focus',()=>{if(page==='storage')send({cmd:'games'})});   // back from uninstalling
+window.addEventListener('focus',()=>{if(page==='storage'){send({cmd:'games'});if(!loBusy&&!loSel.size)send({cmd:'leftovers'})}});   // back from uninstalling
+// what removed games left behind: choose, press twice, Recycle Bin
+var left=null,loSel=new Set(),loBusy=false,loArm=0;      // var: openStorage may run first
+function loBtn(){const b=$('loGo'),l=(left||[]).filter(x=>loSel.has(x.key)),mb=l.reduce((a,x)=>a+x.mb,0);
+  b.disabled=loBusy||!l.length;b.textContent=loArm?t(l.some(x=>x.saves)?'loSureS':'loSure'):t('loGo')+(l.length?' ('+size(mb)+')':'')}
+const size=mb=>ltr(mb>=1024?num(mb/1024,1)+' GB':num(mb,mb<10?1:0)+' MB').replace(/<[^>]*>/g,'');
+function renderLeft(){
+  put($('loList'),!left?`<div class="dim">${t('loLoad')}</div>`:!left.length?`<div class="dim">${t('loNo')}</div>`:left.map(x=>`<label class="lo"><input type="checkbox" data-k="${esc(x.key)}"><span><span dir="auto">${esc(x.game)}</span><small title="${esc(x.path)}"><bdi>${esc(x.path)}</bdi></small></span>${x.saves?`<em>${t('loSave')}</em>`:'<i></i>'}<b>${size(x.mb)}</b></label>`).join(''));
+  $('loList').querySelectorAll('input').forEach(i=>i.checked=loSel.has(i.dataset.k));loBtn()}
+function loOff(){clearTimeout(loArm);loArm=0}
+$('loList').onchange=e=>{const k=e.target.dataset.k;if(!k)return;loOff();e.target.checked?loSel.add(k):loSel.delete(k);loBtn()};
+$('loGo').onclick=()=>{if(loArm){loOff();loBusy=true;send({cmd:'clean',v:[...loSel]});loBtn();return}
+  loArm=setTimeout(()=>{loArm=0;loBtn()},4000);$('loMsg').textContent='';loBtn()};
+function leftovers(m){
+  if(loBusy&&m.done==null&&!m.failed)return;                            // an older answer
+  if(m.done==null&&loSel.size)return;                                   // do not change the list under a choice
+  if(m.done!=null)$('loMsg').textContent=t(m.done===m.asked?'loOk':'loBad');else if(m.failed)$('loMsg').textContent=t('loErr');
+  loBusy=false;loOff();loSel.clear();left=m.items;renderLeft();if(m.done)send({cmd:'games'})}
 $('btnClean').onclick=()=>send({cmd:'cleanup'});
 
 // ---------------------------------------------------------------- my games: press one to start it
-let lib=null,covers={},busy='';
+let lib=null,covers={},busy='';const icons=new Set();
 function openLibrary(){send({cmd:'library'});renderLibrary()}
 function renderLibrary(){
   $('libQ').placeholder=t('libQ');
   const q=$('libQ').value.trim().toLowerCase(),l=(lib||[]).filter(g=>g.name.toLowerCase().includes(q));
   $('libNone').textContent=!lib?t('libLoad'):!lib.length?t('libNo'):!l.length?t('libNoQ'):'';
   put($('libGrid'),l.map(g=>{let h=0;for(const c of g.name)h=(h*31+c.codePointAt(0))%360;
-    return `<button class="game ${busy===g.key?'busy':''} ${g.here===false?'off':''}" data-key="${esc(g.key)}" title="${esc(g.name)}"><div class="art" style="background:hsl(${h} 40% 26%)"><span>${esc([...g.name][0].toUpperCase())}</span>${covers[g.key]?`<img alt="" src="${esc(covers[g.key])}">`:''}<em>${t(busy===g.key?'libGo':g.here===false?'libGet':'libPlay')}</em></div><p><span dir="auto">${esc(g.name)}</span><small>${esc(g.store||t('libPc'))}${g.here===false?' · '+t('libNot'):''}</small></p></button>`}).join(''));
+    return `<button class="game ${busy===g.key?'busy':''} ${g.here===false?'off':''}" data-key="${esc(g.key)}" title="${esc(g.name)}"><div class="art ${icons.has(g.key)?'hasIco':''}" style="background:hsl(${h} 40% 26%)"><span>${esc([...g.name][0].toUpperCase())}</span>${covers[g.key]?`<img alt="" class="${icons.has(g.key)?'ico':''}" src="${esc(covers[g.key])}">`:''}<em>${t(busy===g.key?'libGo':g.here===false?'libGet':'libPlay')}</em></div><p><span dir="auto">${esc(g.name)}</span><small>${esc(g.store||t('libPc'))}${g.here===false?' · '+t('libNot'):''}</small></p></button>`}).join(''));
 }
 $('libQ').oninput=renderLibrary;
 $('libRe').onclick=()=>{lib=null;openLibrary()};
 $('libGrid').onclick=e=>{const b=e.target.closest('[data-key]');if(!b||busy)return;   // one press, one game
   busy=b.dataset.key;$('libMsg').textContent='';send({cmd:'play',v:busy});renderLibrary();setTimeout(()=>{busy='';renderLibrary()},5000)};
 // one picture at a time, without drawing the whole page again
-function addCover(m){const had=covers[m.key];covers[m.key]=m.src;if(had)return;
+function addCover(m){const had=covers[m.key];covers[m.key]=m.src;if(m.icon)icons.add(m.key);if(had)return;
   const b=[...document.querySelectorAll('.game')].find(x=>x.dataset.key===m.key);if(!b)return;
-  const i=new Image();i.alt='';i.src=m.src;b.querySelector('.art span').after(i)}
+  const i=new Image();i.alt='';i.src=m.src;if(m.icon){i.className='ico';b.querySelector('.art').classList.add('hasIco')}b.querySelector('.art span').after(i)}
 function played(m){if(!m.ok){busy='';$('libMsg').textContent=t('libBad');renderLibrary()}}
 
 // ---------------------------------------------------------------- sessions
@@ -218,6 +235,7 @@ function onMessage(m){
   if(m.type==='state'){state=m.data;renderPage(state,true)}
   else if(m.type==='go')go(m.page);
   else if(m.type==='ended')ended(m);
+  else if(m.type==='leftovers')leftovers(m);
   else if(m.type==='library'){lib=m.games;renderLibrary()}
   else if(m.type==='cover'){addCover(m)}
   else if(m.type==='played')played(m);

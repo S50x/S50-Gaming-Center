@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -12,7 +13,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.16";
+    public const string Version = "0.0.17";
     // The program is app\S50.exe. "S50 Gaming Center.exe" above it starts it with a clean environment (launcher.c), so
     // everything that starts S50 again must go through Exe.
     public static readonly string Root = Path.GetDirectoryName(Path.GetDirectoryName(Application.ExecutablePath)) ?? "";
@@ -292,12 +293,12 @@ static class App
                     {
                         var all = Library.Read();
                         TrayHost.OnUi(() => { try { reply(new Dictionary<string, object> { { "type", "library" }, { "games", all } }); } catch { } });
-                        foreach (Dictionary<string, object> g in all)
+                        System.Threading.Tasks.Parallel.ForEach(all.Cast<Dictionary<string, object>>(), new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, g =>
                         {
-                            string key = (string)g["key"], src = null;
-                            try { src = Library.Cover(key); } catch { }
-                            if (src != null) TrayHost.OnUi(() => { try { reply(new Dictionary<string, object> { { "type", "cover" }, { "key", key }, { "src", src } }); } catch { } });
-                        }
+                            string key = (string)g["key"], src = null; bool icon = false;
+                            try { src = Library.Cover(key, out icon); } catch { }
+                            if (src != null) TrayHost.OnUi(() => { try { reply(new Dictionary<string, object> { { "type", "cover" }, { "key", key }, { "src", src }, { "icon", icon } }); } catch { } });
+                        });
                     }
                     catch (Exception e) { Log.Write("library: " + e.Message); }
                 });
@@ -306,6 +307,17 @@ static class App
                 string game = m["v"] as string; bool started = false;
                 try { started = Library.Play(game); } catch (Exception e) { Log.Write("play: " + e.Message); }
                 reply(new Dictionary<string, object> { { "type", "played" }, { "key", game }, { "ok", started } });
+                return;
+            case "leftovers":
+            case "clean":
+                var chosen = cmd == "clean" && m["v"] is System.Collections.IEnumerable && !(m["v"] is string) ? ((System.Collections.IEnumerable)m["v"]).OfType<string>().ToList() : null;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    var r = new Dictionary<string, object> { { "type", "leftovers" }, { "items", new List<object>() } };
+                    try { if (chosen != null) { r["asked"] = chosen.Count; r["done"] = Leftovers.Clean(chosen); } r["items"] = Leftovers.Find(); }
+                    catch (Exception e) { r["failed"] = true; Log.Write("leftovers: " + e.Message); }
+                    TrayHost.OnUi(() => { try { reply(r); } catch { } });
+                });
                 return;
             case "uninstall":
                 var un = m["v"] as Dictionary<string, object>;

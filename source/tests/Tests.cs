@@ -126,6 +126,38 @@ static class Tests
         T("library: starts only what it listed", Library.Target("steam:730") == "steam://rungameid/730" && Library.Target((string)lib[3]["key"]) == @"C:\Riot Games\Riot Client\RiotClientServices.exe" && Library.Target("calc.exe") == null && Library.Target(null) == null && !Library.Play(@"exe:c:\windows\system32\calc.exe"));
         T("library: Xbox games start through their helper", Library.Starter(@"D:\XboxGames\Halo\Content\bin\halo.exe", p => true) == @"D:\XboxGames\Halo\Content\gamelaunchhelper.exe" && Library.Starter(@"D:\XboxGames\Halo\Content\bin\halo.exe", p => false).EndsWith("halo.exe"));
 
+        // ---- game pictures
+        T("covers: only from the stores, over https", Library.PictureHost("https://cdn1.epicgames.com/a.jpg") && Library.PictureHost("https://cdn2.unrealengine.com/a") && !new[] { null, "", "http://cdn1.epicgames.com/a", "https://epicgames.com.evil.example/a", "https://evilepicgames.com/a", "https://cdn1.epicgames.com:444/a", "https://a@cdn1.epicgames.com/a", "file:///c:/a" }.Any(Library.PictureHost));
+        T("covers: only pictures", Library.DataUri(new byte[] { 0xFF, 0xD8, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0 }).StartsWith("data:image/jpeg;") && Library.DataUri(Encoding.ASCII.GetBytes("<html><body></body>")) == null && Library.DataUri(new byte[0]) == null);
+        string pics = "[{\"id\":\"i\",\"namespace\":\"n\",\"title\":\"P\",\"categories\":[{\"path\":\"games\"}],\"releaseInfo\":[{\"appId\":\"P\"}],\"keyImages\":[{\"type\":\"DieselGameBoxLogo\",\"url\":\"L\"},{\"type\":\"DieselGameBox\",\"url\":\"W\"},{\"type\":\"DieselGameBoxTall\",\"url\":\"T\"}]}]";
+        T("covers: the tall Epic picture", (string)GameSizes.EpicCatalog(Convert.ToBase64String(Encoding.UTF8.GetBytes(pics)))[0]["img"] == "T");
+
+        // ---- leftovers of removed games
+        var was = new List<Dictionary<string, object>> { got("Half-Life 2", "Steam", "220", @"C:\S\common\Half-Life 2", "x", 0), got("Kept", "Steam", "5", @"C:\S\common\Kept Game", "x", 0), got("Away", "Steam", "6", @"Z:\S\common\Away", "x", 0) };
+        var still = new List<Dictionary<string, object>> { was[1] };
+        var gone = Leftovers.Removed(was, still, p => !p.StartsWith("Z:"));
+        T("leftovers: only games that are really gone, not an unplugged drive", gone.Count == 1 && (string)gone[0]["name"] == "Half-Life 2");
+        string lr = Path.Combine(a[0], "lo");
+        foreach (var d in new[] { "HalfLife2", "Valve/half-life 2", "Half-Life 2 Tools", "Kept Game", "Microsoft/HalfLife2", "Steam" }) Directory.CreateDirectory(Path.Combine(lr, d));
+        gone.Add(got("Steam", "Steam", "7", @"C:\S\common\Steam", "x", 0)); gone.Add(got("Kept Game", "Epic", "k", @"D:\E\KeptGame", "x", 0)); gone.Add(got("Abc", "Epic", "a", @"D:\E\Abc", "x", 0));
+        var lp = Leftovers.Personal(gone, new List<Dictionary<string, object>> { got("Kept", "Steam", "5", @"C:\S\common\Kept Game", "x", 0) }, new[] { lr, Path.Combine(lr, "none") });
+        T("leftovers: exact names only, nothing shared or still installed", lp.Count == 2 && lp.All(p => p.Saves && p.Game == "Half-Life 2") && lp.Any(p => p.Path.EndsWith("HalfLife2")) && lp.Any(p => p.Path.EndsWith("half-life 2")));
+        foreach (var d in new[] { "common/Old Game", "common/New Game", "common/Steam Controller Configs", "common/Steamworks Shared" }) Directory.CreateDirectory(Path.Combine(lr, d));
+        File.WriteAllText(Path.Combine(lr, "appmanifest_9.acf"), "");
+        T("leftovers: a game its store still has is not removed", Leftovers.StillMarked(got("New", "Steam", "9", Path.Combine(lr, "common", "New Game"), "x", 0)) && !Leftovers.StillMarked(got("Old", "Steam", "8", Path.Combine(lr, "common", "Old Game"), "x", 0)));
+        T("leftovers: Steam folders without a game", string.Join(",", Leftovers.SteamOrphans(lr, new HashSet<string> { "New Game" }).Select(p => p.Game)) == "Old Game");
+        string root0 = Path.GetPathRoot(Path.GetFullPath(a[0]));
+        T("leftovers: never a drive, a top folder, a relative or odd path", Leftovers.Allowed(Path.GetFullPath(Path.Combine(lr, "HalfLife2"))) && !new[] { null, "", root0, Path.Combine(root0, "Games"), "HalfLife2", Path.Combine(lr, "..", "x"), Path.Combine(lr, "*") }.Any(Leftovers.Allowed));
+        T("leftovers: an unknown key removes nothing", Leftovers.Clean(new[] { "x", null, lr }) == 0 && Directory.Exists(lr));
+        if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+        {
+            string bin = Path.GetFullPath(Path.Combine(lr, "Half-Life 2 Tools")); File.WriteAllText(Path.Combine(bin, "save.dat"), "x");
+            bool moved = false; var bt = new Thread(() => moved = Leftovers.Recycle(bin)) { IsBackground = true };
+            bt.Start(); bt.Join(20000);
+            T("leftovers: a folder goes to the Recycle Bin", moved && !Directory.Exists(bin) && Directory.Exists(lr));
+            T("covers: the icon of a program", (Library.ExeIcon(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) ?? "").StartsWith("data:image/png;"));
+        }
+
         // ---- the End button
         T("end: normal programs and launchers", Gaming.MayEnd(@"D:\Steam\steam.exe") && Gaming.MayEnd(@"C:\Program Files\WindowsApps\Spotify\Spotify.exe"));
         T("end: never Windows, security, anti-cheat, WebView2 or S50", !new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), @"D:\bdagent.exe", @"D:\MsMpEng.exe",

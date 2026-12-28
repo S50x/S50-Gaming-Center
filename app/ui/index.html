@@ -156,6 +156,10 @@ input[type=time]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);paddi
 .col i{display:block;width:min(26px,80%);background:var(--msi);border-radius:4px 4px 0 0}.col:hover i{background:#e8304c}
 .col .lab{border-top:1px solid var(--line-2);width:100%;text-align:center;padding-top:3px;color:var(--muted)}
 .stack{display:flex;gap:2px;height:14px;margin:8px 0}
+.lo{display:grid;grid-template-columns:20px minmax(0,1fr) auto 90px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.lo input{accent-color:var(--msi);width:16px;height:16px;margin:0}.lo span{min-width:0}.lo small{display:block;color:var(--muted);direction:ltr;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}[dir=rtl] .lo small{text-align:right}.lo b{font-weight:500;text-align:end}
+.lo em{font-style:normal;font-size:12px;color:#ffd892;background:rgba(255,176,32,.12);border:1px solid rgba(255,176,32,.3);padding:2px 8px}
+.loFoot{display:flex;align-items:center;gap:12px;margin-top:10px}.loFoot .btn:disabled{opacity:.4;cursor:default}
 .libTop{display:flex;align-items:center;gap:12px;margin-bottom:14px}.libTop .btn{margin-inline-start:auto}
 input[type=search]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);padding:8px 12px;width:260px;color-scheme:dark}
 #libGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:12px}
@@ -163,6 +167,7 @@ input[type=search]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);pad
 .game:hover,.game:focus-visible{border-color:var(--msi);outline:1px solid var(--msi)}
 .game .art{position:relative;aspect-ratio:2/3;overflow:hidden;display:grid;place-items:center;font-size:44px;font-weight:600;color:rgba(255,255,255,.85)}
 .game .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.game .art img.ico{inset:auto;width:96px;height:96px;object-fit:contain}.game .art.hasIco>span{visibility:hidden}
 .game .art em{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);font-style:normal;font-size:15px}
 .game:hover .art em,.game:focus-visible .art em,.game.busy .art em{display:grid}
 .game.off .art>span,.game.off p{opacity:.5}.game.off .art{filter:saturate(.35)}
@@ -310,6 +315,8 @@ td.act .btn{padding:3px 12px;font-size:12px}td.act .btn.sure{background:var(--ms
     <section id="p-storage" class="hidden">
       <div id="drives"></div>
       <div class="card" style="margin-top:12px"><h2><span data-t="gamesT"></span><small data-t="gamesD"></small></h2><div id="gamesList"></div></div>
+      <div class="card" style="margin-top:12px"><h2><span data-t="loT"></span><small data-t="loD"></small></h2><div id="loList"></div>
+        <div class="loFoot"><button class="btn" id="loGo" disabled></button><span class="dim" id="loMsg" role="status"></span></div></div>
       <div class="card" style="margin-top:12px"><div class="opt" style="border-top:0"><p><span data-t="unT"></span><small data-t="unD"></small></p><button class="btn ghost" id="btnApps" data-t="unB"></button></div></div>
       <div class="card" style="margin-top:12px"><div class="opt" style="border-top:0"><p><span data-t="cleanT"></span><small data-t="cleanD"></small></p><button class="btn ghost" id="btnClean" data-t="cleanB"></button></div></div>
     </section>

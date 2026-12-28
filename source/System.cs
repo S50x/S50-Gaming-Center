@@ -179,18 +179,25 @@ static class GameSizes
         using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")) return k == null ? null : k.GetValue("SteamPath") as string;
     }
 
-    public static void Steam(List<Dictionary<string, object>> l)
+    public static List<string> SteamApps()
     {
         string root = SteamRoot();
-        if (string.IsNullOrEmpty(root)) return;
+        if (string.IsNullOrEmpty(root)) return new List<string>();
         string lib = Path.Combine(root, "steamapps", "libraryfolders.vdf");
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(root) };
         if (File.Exists(lib))
             foreach (Match m in Regex.Matches(File.ReadAllText(lib), "\"path\"\\s+\"([^\"]+)\"")) roots.Add(Path.GetFullPath(m.Groups[1].Value.Replace(@"\\", @"\")));
-        foreach (var r in roots)
-        {
-            string apps = Path.Combine(r, "steamapps");
-            if (!Directory.Exists(apps)) continue;
+        return roots.Select(r => Path.Combine(r, "steamapps")).Where(Directory.Exists).ToList();
+    }
+
+    public static HashSet<string> SteamInstallDirs(string apps)
+    {
+        return new HashSet<string>(Directory.GetFiles(apps, "appmanifest_*.acf").Select(f => Vdf(File.ReadAllText(f), "installdir")), StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static void Steam(List<Dictionary<string, object>> l)
+    {
+        foreach (var apps in SteamApps())
             foreach (var f in Directory.GetFiles(apps, "appmanifest_*.acf"))
             {
                 string t = File.ReadAllText(f), name = Vdf(t, "name");
@@ -198,9 +205,8 @@ static class GameSizes
                 double.TryParse(Vdf(t, "SizeOnDisk"), out size); long.TryParse(Vdf(t, "LastPlayed"), out played);
                 if (name == "" || name.StartsWith("Steamworks Common")) continue;
                 string id = Path.GetFileNameWithoutExtension(f).Substring("appmanifest_".Length);
-                Add(l, name, size, r, "Steam", played, id, Path.Combine(apps, "common", Vdf(t, "installdir")), Library.SteamLink(id));
+                Add(l, name, size, apps, "Steam", played, id, Path.Combine(apps, "common", Vdf(t, "installdir")), Library.SteamLink(id));
             }
-        }
     }
 
     static string EpicData { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic"); } }
@@ -228,6 +234,8 @@ static class GameSizes
             bool addon = !string.IsNullOrEmpty(main) && main != app && apps.Contains(main);      // its game is in the list itself
             dirs.Add(Plain(loc));
             Add(l, name, Js.Num(d, "InstallSize") ?? 0, loc, "Epic", 0, app ?? "", loc, addon ? null : Library.EpicLink(Js.Str(d, "CatalogNamespace"), Js.Str(d, "CatalogItemId"), app, "launch"));
+            string exe = Js.Str(d, "LaunchExecutable");
+            if (!string.IsNullOrEmpty(exe) && exe.IndexOfAny(Path.GetInvalidPathChars()) < 0) l[l.Count - 1]["exe"] = Path.Combine(loc, exe);
         }
         foreach (var d in more)
         {
@@ -260,6 +268,9 @@ static class GameSizes
             string app = Js.List(d, "releaseInfo").Select(r => Js.Str(r, "appId")).FirstOrDefault(a => !string.IsNullOrEmpty(a));
             if (app == null) continue;
             Add(l, name, 0, "", "Epic", 0, app, "", Library.EpicLink(Js.Str(d, "namespace"), Js.Str(d, "id"), app, "install"));
+            var pics = Js.List(d, "keyImages");
+            var pic = pics.FirstOrDefault(p => (Js.Str(p, "type") ?? "").EndsWith("Tall")) ?? pics.FirstOrDefault(p => !(Js.Str(p, "type") ?? "").Contains("Logo"));
+            l[l.Count - 1]["img"] = Js.Str(pic, "url");
         }
         return l;
     }
@@ -270,6 +281,9 @@ static class Library
 {
     // The page only gets a key; what it starts comes from this list, never from the page.
     static volatile Dictionary<string, string> targets = new Dictionary<string, string>();
+
+    class Art { public string Url, Exe; }
+    static volatile Dictionary<string, Art> arts = new Dictionary<string, Art>();
 
     public static string SteamLink(string id) { return Regex.IsMatch(id ?? "", @"\A[0-9]{1,10}\z") ? "steam://rungameid/" + id : null; }
 
@@ -308,7 +322,7 @@ static class Library
 
     public static List<object> Build(List<Dictionary<string, object>> found, List<string> exes, List<Dictionary<string, object>> owned, Func<string, string> nice, Func<string, bool> exists)
     {
-        var map = new Dictionary<string, string>(); var list = new List<Dictionary<string, object>>();
+        var map = new Dictionary<string, string>(); var art = new Dictionary<string, Art>(); var list = new List<Dictionary<string, object>>();
         Action<string, string, string, object, string, bool> add = (key, name, store, played, run, here) =>
         {
             if (map.ContainsKey(key)) return;
@@ -319,7 +333,10 @@ static class Library
         {
             string run = (string)g["run"], name = (string)g["name"], store = (string)g["store"];
             if (run == null || Regex.IsMatch(name, @"\A(Proton |Steam Linux Runtime|Steamworks )")) continue;
-            add(store == "Steam" ? "steam:" + g["id"] : run, name, store, g["played"], run, true);
+            string key = store == "Steam" ? "steam:" + g["id"] : run;
+            add(key, name, store, g["played"], run, true);
+            var same = store == "Epic" ? owned.FirstOrDefault(o => (string)o["id"] == (string)g["id"]) ?? owned.FirstOrDefault(o => string.Equals((string)o["name"], name, StringComparison.OrdinalIgnoreCase)) : null;
+            art[key] = new Art { Url = store == "Steam" ? "https://cdn.cloudflare.steamstatic.com/steam/apps/" + g["id"] + "/library_600x900.jpg" : Js.Str(same, "img"), Exe = Js.Str(g, "exe") };
         }
         foreach (var exe in exes)
         {
@@ -327,14 +344,16 @@ static class Library
             string name = nice(exe);
             if (list.Any(g => (string)g["store"] == "" && string.Equals((string)g["name"], name, StringComparison.OrdinalIgnoreCase))) continue;
             add("exe:" + exe.ToLowerInvariant(), name, "", 0L, Starter(exe, exists), true);
+            art["exe:" + exe.ToLowerInvariant()] = new Art { Exe = exe };
         }
         foreach (var g in owned)
         {
             string run = (string)g["run"], name = (string)g["name"];
             if (run == null || found.Any(f => (string)f["store"] == "Epic" && ((string)f["id"] == (string)g["id"] || string.Equals((string)f["name"], name, StringComparison.OrdinalIgnoreCase)))) continue;
             add(run, name, "Epic", 0L, run, false);
+            art[run] = new Art { Url = Js.Str(g, "img") };
         }
-        targets = map;
+        targets = map; arts = art;
         return list.OrderByDescending(g => (bool)g["here"]).ThenByDescending(g => Convert.ToInt64(g["played"])).ThenBy(g => (string)g["name"], StringComparer.CurrentCultureIgnoreCase).Take(600).Select(g => (object)g).ToList();
     }
 
@@ -350,10 +369,79 @@ static class Library
         return true;
     }
 
-    // The cover Steam already keeps on this PC, handed to the page unopened. null: none.
-    public static string Cover(string key)
+    // The picture of a game as a data: address, handed to the page unopened: from Steam's own folder, then from the store's
+    // picture server (once, then kept), then the icon of its program. icon: it is that small one.
+    public static string Cover(string key, out bool icon)
     {
-        if (key == null || !key.StartsWith("steam:") || Target(key) == null) return null;
+        icon = false;
+        Art a;
+        if (key == null || !arts.TryGetValue(key, out a)) return null;
+        string src = null;
+        try { src = SteamCover(key); } catch { }
+        if (src == null) src = Download(a.Url);
+        if (src == null && a.Exe != null) { src = ExeIcon(a.Exe); icon = src != null; }
+        return src;
+    }
+
+    public static bool PictureHost(string url)
+    {
+        Uri u;
+        return Uri.TryCreate(url, UriKind.Absolute, out u) && u.Scheme == "https" && u.IsDefaultPort && u.UserInfo == ""
+            && new[] { ".epicgames.com", ".unrealengine.com", ".steamstatic.com" }.Any(h => u.Host.EndsWith(h, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // null when it is not a picture
+    public static string DataUri(byte[] b)
+    {
+        string type = b.Length < 12 ? null : b[0] == 0xFF && b[1] == 0xD8 ? "jpeg" : b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E ? "png"
+            : Encoding.ASCII.GetString(b, 0, 4) == "RIFF" && Encoding.ASCII.GetString(b, 8, 4) == "WEBP" ? "webp" : null;
+        return type == null ? null : "data:image/" + type + ";base64," + Convert.ToBase64String(b);
+    }
+
+    static readonly HashSet<string> missing = new HashSet<string>();      // not asked again until S50 starts again
+    static string Download(string url)
+    {
+        if (!PictureHost(url)) return null;
+        if (url.IndexOf('?') < 0 && url.IndexOf("steamstatic", StringComparison.Ordinal) < 0) url += "?h=480&quality=medium&resize=1&w=360";      // the size the Epic store shows
+        lock (missing) if (missing.Contains(url)) return null;
+        try
+        {
+            string name; using (var sha = System.Security.Cryptography.SHA256.Create()) name = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(url)), 0, 16).Replace("-", "");
+            string dir = Path.Combine(Safe.Data, "covers"), file = Path.Combine(dir, name);
+            if (File.Exists(file)) return DataUri(File.ReadAllBytes(file));
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var rq = (HttpWebRequest)WebRequest.Create(url);
+            rq.Timeout = rq.ReadWriteTimeout = 8000; rq.UserAgent = "Mozilla/5.0"; rq.AllowAutoRedirect = false;
+            using (var rs = rq.GetResponse()) using (var s = rs.GetResponseStream()) using (var m = new MemoryStream())
+            {
+                var b = new byte[65536]; int n;
+                while ((n = s.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, n); if (m.Length > 3000000) throw new Exception("too large"); }
+                string uri = DataUri(m.ToArray());
+                if (uri == null) throw new Exception("not a picture");
+                Directory.CreateDirectory(dir); File.WriteAllBytes(file, m.ToArray());
+                return uri;
+            }
+        }
+        catch (Exception e) { lock (missing) missing.Add(url); Log.Write("cover: " + e.Message); return null; }
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint PrivateExtractIconsW(string file, int index, int cx, int cy, IntPtr[] icons, uint[] ids, uint count, uint flags);
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+    public static string ExeIcon(string exe)
+    {
+        var h = new IntPtr[1];
+        try
+        {
+            if (!File.Exists(exe) || PrivateExtractIconsW(exe, 0, 256, 256, h, new uint[1], 1, 0) == 0 || h[0] == IntPtr.Zero) return null;
+            using (var i = System.Drawing.Icon.FromHandle(h[0])) using (var b = i.ToBitmap()) using (var m = new MemoryStream()) { b.Save(m, System.Drawing.Imaging.ImageFormat.Png); return DataUri(m.ToArray()); }
+        }
+        catch { return null; }
+        finally { if (h[0] != IntPtr.Zero) DestroyIcon(h[0]); }
+    }
+
+    static string SteamCover(string key)
+    {
+        if (!key.StartsWith("steam:")) return null;
         string root = GameSizes.SteamRoot(), id = key.Substring(6);
         if (string.IsNullOrEmpty(root)) return null;
         string cache = Path.Combine(root, "appcache", "librarycache"), dir = Path.Combine(cache, id);
@@ -361,7 +449,7 @@ static class Library
         if (Directory.Exists(dir))
             foreach (var n in new[] { "library_600x900.jpg", "library_capsule.jpg" }) files.AddRange(Directory.GetFiles(dir, n, SearchOption.AllDirectories));
         var f = files.Where(File.Exists).Select(x => new FileInfo(x)).FirstOrDefault(x => x.Length > 0 && x.Length < 600000);
-        return f == null ? null : "data:image/jpeg;base64," + Convert.ToBase64String(File.ReadAllBytes(f.FullName));
+        return f == null ? null : DataUri(File.ReadAllBytes(f.FullName));
     }
 }
 

@@ -43,7 +43,8 @@ launcher in C and needs Microsoft C++; without it start `app\S50.exe` directly. 
 | `source\test.ps1` | security tests, also run by GitHub before every release |
 | `source\release.ps1` | builds the app and its Setup (`source\setup.iss`, Inno Setup 6) |
 | `source\Popup.cs` | the app's own corner notification (Windows toasts are off on this PC) |
-| `source\System.cs` | drives + health, installed game sizes, power plans, NVIDIA driver check |
+| `source\System.cs` | drives + health, installed game sizes, my games (list, covers, start), power plans, NVIDIA driver check |
+| `source\Leftovers.cs` | what uninstalled games left behind; the user's choice goes to the Recycle Bin |
 | `app\ui\index.html` | the interface: dashboard, gaming, fans, settings |
 | `app\ui\pages.js` | power, storage, sessions, dust, alerts, updates |
 
@@ -62,6 +63,8 @@ powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\app\S50.exe'
 - `sessions\*.json`: one report per game of 2 minutes or more. The 1 % low there is the 99th percentile over the whole session; the live one is the mean of the slowest 1 % of the last minute.
 - `energy.json`: watt-hours per day, CPU package + graphics card only (not the whole PC).
 - `cooling.json`: dust detector. Under a steady load for 3 minutes it stores `(chip - board temperature) / watts * sqrt(fan)`; the first 5 days are the reference, the last 3 are compared with it. 5 degrees = weaker, 8 = clean it.
+- `covers\`: game pictures from the picture servers of Steam and Epic, each asked for once.
+- `installed.json`: the games S50 saw installed, to know which ones were removed.
 - `alerts.json`: the last 50 alerts, also used so the same one doesn't repeat.
 
 ## Publishing an update
