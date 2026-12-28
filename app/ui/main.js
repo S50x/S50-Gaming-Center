@@ -38,6 +38,8 @@ const GT={
    cap:['Held by an FPS limit','V-Sync or a frame limiter is holding it here. The hardware has room to spare.']},
   gMode:'Gaming mode',gOn:'Turn on by itself when a game starts',gOnD:'Everything goes back when you close the game.',
   gOv:'Show the overlay in games',gOvD:'Ctrl+Shift+O turns it off, and it stays off until you turn it on. Clicks always pass through to the game. Hidden in exclusive fullscreen; use borderless.',
+  gWhen:'When to show it',gWhenD:'Always, or only during the bottleneck you pick: it appears after 3 seconds and leaves 10 seconds after it ends. A heat warning always shows.',
+  gWhens:{always:'Always',cpu:'Only when the CPU is the limit',gpu:'Only when the graphics card is the limit',hw:'When either of them is the limit',cap:'Only at an FPS limit (CAP)'},
   gPow:'Power plan',gPowD:'Switches Balanced or Power saver to High performance. A faster plan is left as it is.',
   gFans:'Fan profile while playing',gFansD:'Your usual profile returns afterwards.',keep:'Don’t change',
   gClose:'Close these apps while playing',gCloseD:'Picked apps are closed when a game starts and reopened after it. An app that asks about unsaved work is left open.',gLoad:'Looking at running apps…',
@@ -50,6 +52,8 @@ const GT={
    cap:['محدودة بحد FPS','الـ V-Sync أو محدد الفريمات ماسكها هنا. الجهاز عنده مجال زيادة.']},
   gMode:'وضع القيمنق',gOn:'يشتغل لحاله لما تفتح لعبة',gOnD:'كل شي يرجع مثل ما كان لما تقفلها.',
   gOv:'إظهار الشاشة العائمة في الألعاب',gOvD:'Ctrl+Shift+O يطفيها، وتبقى طافية لين تشغلها أنت. الضغطات دايمًا تعدّي للعبة. ما تظهر في الـ Fullscreen الحصري؛ استخدم Borderless.',
+  gWhen:'متى تظهر',gWhenD:'دايمًا، أو بس وقت الـ bottleneck اللي تختاره: تظهر بعد 3 ثواني، وتختفي بعد ما يروح بـ 10 ثواني. تنبيه الحرارة يظهر دايمًا.',
+  gWhens:{always:'دايمًا',cpu:'بس إذا المعالج هو السبب',gpu:'بس إذا كرت الشاشة هو السبب',hw:'إذا المعالج أو الكرت هو السبب',cap:'بس عند حد الـ FPS (CAP)'},
   gPow:'خطة الطاقة',gPowD:'يحوّل المتوازن أو التوفير إلى الأداء العالي. لو خطتك أسرع، يخليها مثل ما هي.',
   gFans:'وضع المراوح وقت اللعب',gFansD:'يرجع وضعك العادي بعدها.',keep:'لا تغيّر شي',
   gClose:'اقفل هالبرامج وقت اللعب',gCloseD:'البرامج اللي تختارها تنقفل مع بداية اللعبة وترجع تفتح بعدها. لو برنامج سألك عن شغل ما انحفظ، يخليه مفتوح.',gLoad:'أشوف البرامج الشغالة…',
@@ -236,7 +240,7 @@ $('nFrom').onchange=e=>silentSet({from:e.target.value});$('nTo').onchange=e=>sil
 
 // ---------------------------------------------------------------- gaming
 let apps=null,gKey='';
-function gCfg(){return Object.assign({enabled:true,overlay:true,power:true,fans:'keep',close:[],added:[],ignored:[]},(cfg&&cfg.game)||{})}
+function gCfg(){return Object.assign({enabled:true,overlay:true,power:true,fans:'keep',when:'always',close:[],added:[],ignored:[]},(cfg&&cfg.game)||{})}
 function gSend(v){cfg.game=Object.assign((cfg&&cfg.game)||{},v);send({cmd:'game',v});gKey='';renderGame(state)}
 const baseName=p=>p.split('\\').pop();
 function renderGame(s){
@@ -256,6 +260,8 @@ function renderGame(s){
   const key=[lang,JSON.stringify(c),g.playing?g.path:'',recent.map(r=>r.path).join(),apps?apps.length:-1].join('|');
   if(key===gKey)return;gKey=key;
   sw('swG',c.enabled);sw('swGO',c.overlay);sw('swGP',c.power);
+  $('gWhenRow').classList.toggle('hidden',!c.overlay);
+  $('gWhenSel').innerHTML=Object.entries(t('gWhens')).map(([k,v])=>`<option value="${k}" ${c.when===k?'selected':''}>${v}</option>`).join('');
   $('gFansSel').innerHTML=['keep','silent','balanced','performance','full'].map(k=>`<option value="${k}" ${c.fans===k?'selected':''}>${k==='keep'?t('keep'):t('presets')[k][0]}</option>`).join('');
   $('gApps').innerHTML=apps?apps.map(a=>`<button class="app1 ${c.close.includes(a.path)?'on':''}" data-p="${esc(a.path)}" title="${esc(a.path)}"><span>${esc(a.name)}</span><span class="dim">${a.ram?ltr(a.ram+' MB'):'—'}</span></button>`).join(''):`<span class="dim">${t('gLoad')}</span>`;
   document.querySelectorAll('.app1').forEach(b=>b.onclick=()=>{const p=b.dataset.p,l=c.close.includes(p)?c.close.filter(x=>x!==p):[...c.close,p];gSend({close:l})});
@@ -268,6 +274,7 @@ function renderGame(s){
     ({add:()=>gSend({added:[...no(c.added),p],ignored:no(c.ignored)}),not:()=>gSend({added:no(c.added),ignored:[...no(c.ignored),p]}),unadd:()=>gSend({added:no(c.added)}),unignore:()=>gSend({ignored:no(c.ignored)})})[b.dataset.a]()});
 }
 $('swG').onclick=()=>gSend({enabled:!gCfg().enabled});$('swGO').onclick=()=>gSend({overlay:!gCfg().overlay});$('swGP').onclick=()=>gSend({power:!gCfg().power});
+$('gWhenSel').onchange=e=>gSend({when:e.target.value});
 $('gFansSel').onchange=e=>gSend({fans:e.target.value});
 
 // settings

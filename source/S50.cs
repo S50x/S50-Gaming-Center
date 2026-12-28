@@ -338,7 +338,7 @@ static class App
         if (v == null) return;
         var g = (Dictionary<string, object>)Config["game"];
         foreach (var kv in v)
-            if (Array.IndexOf(new[] { "enabled", "overlay", "power", "fans", "close", "added", "ignored" }, kv.Key) >= 0) g[kv.Key] = kv.Value;
+            if (Array.IndexOf(new[] { "enabled", "overlay", "power", "fans", "when", "close", "added", "ignored" }, kv.Key) >= 0) g[kv.Key] = kv.Value;
         SaveConfig();
         GameSettings.Current = GameSettings.From(g);
         if (v.ContainsKey("overlay") && GameSettings.Current.Overlay) { Overlay["off"] = false; SaveConfig(); }   // asked for it in games again
@@ -531,19 +531,35 @@ class TrayHost : Form
 // ====================================================================== overlay tiles
 static class OverlayData
 {
-    static bool shown, byGame;            // is it on the screen now, and does gaming mode show it
+    static bool on, byGame;               // turned on now (it may still wait for its limit), and is that by gaming mode
+    static DateTime since = DateTime.MaxValue, until = DateTime.MinValue;
 
-    public static bool Decide(Dictionary<string, object> o, bool gameInFront, bool showInGames)
+    // due: the limit the user chose is there, or something is too hot
+    public static bool Decide(Dictionary<string, object> o, bool gameInFront, bool showInGames, bool due)
     {
         byGame = gameInFront && showInGames;
-        return shown = !Js.Bool(o, "off", false) && (byGame || Js.Bool(o, "enabled", false));
+        on = !Js.Bool(o, "off", false) && (byGame || Js.Bool(o, "enabled", false));
+        return on && (!byGame || due);
+    }
+
+    // The limit can change every second: it must last 3 seconds to show the overlay, which then stays 10 seconds after it.
+    public static bool Due(string when, string limit, DateTime now)
+    {
+        if (when == "always") { since = DateTime.MaxValue; until = DateTime.MinValue; return true; }
+        if (!string.IsNullOrEmpty(limit) && (when == limit || (when == "hw" && limit != "cap")))
+        {
+            if (since == DateTime.MaxValue) since = now;
+            if ((now - since).TotalSeconds >= 3) until = now.AddSeconds(10);
+        }
+        else since = DateTime.MaxValue;
+        return now < until;
     }
 
     // Ctrl+Shift+O and the tray menu
     public static void Toggle(Dictionary<string, object> o)
     {
-        o["off"] = shown;
-        if (!shown && !byGame) o["enabled"] = true;
+        o["off"] = on;
+        if (!on && !byGame) o["enabled"] = true;
     }
 
     static string TempCol(double t) { return t >= 85 ? "#ff4d55" : t >= 70 ? "#ffb020" : "#5fd38d"; }
@@ -596,7 +612,8 @@ static class OverlayData
         var d = new Dictionary<string, object>(o);
         d["tiles"] = tiles;
         bool front = playing && game.ContainsKey("focused") && (bool)game["focused"];
-        d["enabled"] = Decide(o, front, GameSettings.Current.Overlay);
+        bool due = Due(GameSettings.Current.When, front ? Js.Str(game, "limit") : null, DateTime.UtcNow) || (crit != null && crit.Count > 0);
+        d["enabled"] = Decide(o, front, GameSettings.Current.Overlay, due);
         if (front) d["lock"] = true;      // never catch a click meant for the game
         d["theme"] = "dark";
         d["label_color"] = "#9aa1ad";

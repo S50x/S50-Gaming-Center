@@ -86,11 +86,22 @@ static class Tests
 
         // ---- the overlay stays off once it is turned off
         var o1 = new Dictionary<string, object> { { "enabled", false }, { "off", false } };
-        bool before = OverlayData.Decide(o1, true, true); OverlayData.Toggle(o1);
-        T("overlay: off in a game stays off, also in the next one", before && !OverlayData.Decide(o1, true, true) && !OverlayData.Decide(o1, false, true) && !OverlayData.Decide(o1, true, true));
-        OverlayData.Toggle(o1); T("overlay: on again in the game, and still not on the desktop", OverlayData.Decide(o1, true, true) && !OverlayData.Decide(o1, false, true));
-        OverlayData.Toggle(o1); T("overlay: on from the desktop", OverlayData.Decide(o1, false, true)); OverlayData.Toggle(o1);
-        T("overlay: off on the desktop is off in games", !OverlayData.Decide(o1, false, true) && !OverlayData.Decide(o1, true, true));
+        bool before = OverlayData.Decide(o1, true, true, true); OverlayData.Toggle(o1);
+        T("overlay: off in a game stays off, also in the next one", before && !OverlayData.Decide(o1, true, true, true) && !OverlayData.Decide(o1, false, true, true) && !OverlayData.Decide(o1, true, true, true));
+        OverlayData.Toggle(o1); T("overlay: on again in the game, and still not on the desktop", OverlayData.Decide(o1, true, true, true) && !OverlayData.Decide(o1, false, true, true));
+        OverlayData.Toggle(o1); T("overlay: on from the desktop", OverlayData.Decide(o1, false, true, true)); OverlayData.Toggle(o1);
+        T("overlay: off on the desktop is off in games", !OverlayData.Decide(o1, false, true, true) && !OverlayData.Decide(o1, true, true, true));
+
+        // ---- the overlay only while the CPU is the limit
+        var t0 = new DateTime(2026, 1, 1); Func<string, string, int, bool> due = (w, lim, sec) => OverlayData.Due(w, lim, t0.AddSeconds(sec));
+        T("bottleneck: a short CPU limit shows nothing", !due("cpu", "gpu", 0) && !due("cpu", "cpu", 1) && !due("cpu", "cpu", 2) && !due("cpu", "gpu", 3) && !due("cpu", "cpu", 4) && !due("cpu", "cpu", 6));
+        T("bottleneck: a lasting one does, until 10 seconds after it", due("cpu", "cpu", 7) && due("cpu", "gpu", 12) && !due("cpu", "", 18));
+        due("hw", "gpu", 30); T("bottleneck: either of them, but not an FPS limit", due("hw", "cpu", 33) && !due("hw", "cap", 44) && !due("hw", "cap", 49));
+        var ob = new Dictionary<string, object> { { "enabled", true }, { "off", false } };
+        T("bottleneck: hidden while waiting, and one press still turns it off", !OverlayData.Decide(ob, true, true, false) && OverlayData.Decide(ob, false, true, false));
+        OverlayData.Decide(ob, true, true, false); OverlayData.Toggle(ob); T("bottleneck: off means off", !OverlayData.Decide(ob, true, true, true));
+        Func<string, string> when = w => GameSettings.From(new Dictionary<string, object> { { "when", w } }).When;
+        T("bottleneck: a damaged setting means always", when("cpu") == "cpu" && when("x") == "always" && due("always", null, 60));
 
         // ---- updates
         string sha, other = new string('a', 64);

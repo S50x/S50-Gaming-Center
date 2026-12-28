@@ -21,6 +21,7 @@ class GameSettings
 {
     public bool Enabled = true, Overlay = true, Power = true;
     public string Fans = "keep";                       // keep | silent | balanced | performance | full
+    public string When = "always";                     // the overlay in games: always | cpu | gpu | hw (either) | cap = only while that limits the FPS
     public List<string> Close = new List<string>();     // exe paths to close while playing
     public HashSet<string> Added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> Ignored = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -36,6 +37,7 @@ class GameSettings
         if (d.TryGetValue("overlay", out v) && v is bool) s.Overlay = (bool)v;
         if (d.TryGetValue("power", out v) && v is bool) s.Power = (bool)v;
         if (d.TryGetValue("fans", out v) && v is string) s.Fans = (string)v;
+        if (d.TryGetValue("when", out v) && Array.IndexOf(new[] { "cpu", "gpu", "hw", "cap" }, v as string) >= 0) s.When = (string)v;
         s.Close.AddRange(Strings(d, "close"));
         foreach (var p in Strings(d, "added")) s.Added.Add(p);
         foreach (var p in Strings(d, "ignored")) s.Ignored.Add(p);
