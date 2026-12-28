@@ -44,6 +44,7 @@ launcher in C and needs Microsoft C++; without it start `app\S50.exe` directly. 
 | `source\release.ps1` | builds the app and its Setup (`source\setup.iss`, Inno Setup 6) |
 | `source\Popup.cs` | the app's own corner notification (Windows toasts are off on this PC) |
 | `source\System.cs` | drives + health, installed game sizes, my games (list, covers, start), power plans, NVIDIA driver check |
+| `source\Xbox.cs` | games of the Xbox app and the Microsoft Store |
 | `source\Leftovers.cs` | what uninstalled games left behind; the user's choice goes to the Recycle Bin |
 | `app\ui\index.html` | the interface: dashboard, gaming, fans, settings |
 | `app\ui\pages.js` | power, storage, sessions, dust, alerts, updates |

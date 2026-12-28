@@ -10,7 +10,7 @@ function Show([string]$text, [bool]$pass) {
 try {
     # ---- the program's own checks
     Copy-Item "$wv\*.dll" $tmp
-    & "$fw\csc.exe" /nologo /main:Tests "/out:$tmp\tests.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Core.dll "/r:$fw\System.Web.Extensions.dll" "/r:$wv\Microsoft.Web.WebView2.Core.dll" "/r:$wv\Microsoft.Web.WebView2.WinForms.dll" (Get-ChildItem "$here\*.cs").FullName "$here\tests\Tests.cs"
+    & "$fw\csc.exe" /nologo /main:Tests "/out:$tmp\tests.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Core.dll /r:System.Xml.dll "/r:$fw\System.Web.Extensions.dll" "/r:$wv\Microsoft.Web.WebView2.Core.dll" "/r:$wv\Microsoft.Web.WebView2.WinForms.dll" (Get-ChildItem "$here\*.cs").FullName "$here\tests\Tests.cs"
     New-Item -ItemType Directory "$tmp\work" | Out-Null
     $out = & "$tmp\tests.exe" "$tmp\work"; $out
     Show "program: $(@($out)[-1])" ($LASTEXITCODE -eq 0)

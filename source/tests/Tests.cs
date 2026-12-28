@@ -126,6 +126,26 @@ static class Tests
         T("library: starts only what it listed", Library.Target("steam:730") == "steam://rungameid/730" && Library.Target((string)lib[3]["key"]) == @"C:\Riot Games\Riot Client\RiotClientServices.exe" && Library.Target("calc.exe") == null && Library.Target(null) == null && !Library.Play(@"exe:c:\windows\system32\calc.exe"));
         T("library: Xbox games start through their helper", Library.Starter(@"D:\XboxGames\Halo\Content\bin\halo.exe", p => true) == @"D:\XboxGames\Halo\Content\gamelaunchhelper.exe" && Library.Starter(@"D:\XboxGames\Halo\Content\bin\halo.exe", p => false).EndsWith("halo.exe"));
 
+        // ---- Xbox games
+        const string ms = "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US";
+        T("xbox: names the way Windows makes them", Xbox.PublisherId(ms) == "8wekyb3d8bbwe" && Xbox.Family("Microsoft.Halo_1.2.3.0_x64__8wekyb3d8bbwe") == "Microsoft.Halo_8wekyb3d8bbwe" && Xbox.Family("odd") == null && Xbox.Family(null) == null);
+        T("xbox: the drive's mark", Xbox.GamingRoot(Encoding.ASCII.GetBytes("RGBX").Concat(new byte[] { 1, 0, 0, 0 }).Concat(Encoding.Unicode.GetBytes("My Games\0")).ToArray()) == "My Games"
+            && Xbox.GamingRoot(Encoding.ASCII.GetBytes("RGBX").Concat(new byte[] { 1, 0, 0, 0 }).Concat(Encoding.Unicode.GetBytes("..\\x\0")).ToArray()) == null && Xbox.GamingRoot(new byte[3]) == null);
+        T("xbox: a link starts an app and nothing else", Xbox.Link("Microsoft.Halo_8wekyb3d8bbwe", "Game") == @"shell:AppsFolder\Microsoft.Halo_8wekyb3d8bbwe!Game" && Xbox.Link("..\\calc.exe", "Game") == null && Xbox.Link("Microsoft.Halo_8wekyb3d8bbwe", "a\" b") == null && Xbox.Link(null, null) == null);
+        string xb = Path.Combine(a[0], "xb"); foreach (var d in new[] { "halo/pic", "addon", "uwp", "none", "tool" }) Directory.CreateDirectory(Path.Combine(xb, d));
+        Action<string, string> put = (f, t) => File.WriteAllText(Path.Combine(xb, f), t);
+        put("halo/MicrosoftGame.config", "<Game configVersion=\"1\"><Identity Name=\"Microsoft.Halo\" Publisher=\"" + ms + "\"/><ExecutableList><Executable Name=\"bin\\halo.exe\" Id=\"HaloApp\"/></ExecutableList><ShellVisuals DefaultDisplayName=\"Halo\" Square150x150Logo=\"pic\\Logo.png\"/></Game>");
+        put("halo/pic/Logo.scale-200.png", "123"); put("halo/pic/Logo.scale-100.png", "1");
+        put("addon/MicrosoftGame.config", "<Game><Identity Name=\"Microsoft.HaloMaps\" Publisher=\"" + ms + "\"/></Game>");
+        put("uwp/xboxservices.config", "{}"); put("uwp/AppxManifest.xml", "<Package xmlns=\"http://x\"><Identity Name=\"Pub.Racer\" Publisher=\"" + ms + "\"/><Applications><Application Id=\"App\" Executable=\"racer.exe\"/></Applications></Package>");
+        put("tool/MicrosoftGame.config", "<Game><Identity Name=\"Microsoft.GamingApp\" Publisher=\"" + ms + "\"/><ExecutableList><Executable Name=\"a.exe\"/></ExecutableList></Game>");
+        var hx = Xbox.Game(Path.Combine(xb, "halo"), null, "folder"); var ux = Xbox.Game(Path.Combine(xb, "uwp"), null, null);
+        T("xbox: a game, its name and its biggest picture", (string)hx["name"] == "Halo" && (string)hx["run"] == @"shell:AppsFolder\Microsoft.Halo_8wekyb3d8bbwe!HaloApp" && ((string)hx["pic"]).EndsWith("Logo.scale-200.png"));
+        T("xbox: a store game without a name", (string)ux["name"] == "Racer" && ((string)ux["run"]).EndsWith("!App"));
+        T("xbox: no add-ons, other apps or the Xbox app itself", new[] { "addon", "none", "tool", "missing" }.All(d => Xbox.Game(Path.Combine(xb, d), null, "x") == null));
+        var xl = Library.Build(new List<Dictionary<string, object>> { hx, ux }, new List<string> { @"C:\XboxGames\Halo\Content\bin\halo.exe", @"C:\Games\halo.exe" }, new List<Dictionary<string, object>>(), p => "Other", p => false).Cast<Dictionary<string, object>>().ToList();
+        T("xbox: in my games once", string.Join(",", xl.Select(g => g["name"] + ":" + g["store"])) == "Halo:Xbox,Other:,Racer:Xbox");
+
         // ---- game pictures
         T("covers: only from the stores, over https", Library.PictureHost("https://cdn1.epicgames.com/a.jpg") && Library.PictureHost("https://cdn2.unrealengine.com/a") && !new[] { null, "", "http://cdn1.epicgames.com/a", "https://epicgames.com.evil.example/a", "https://evilepicgames.com/a", "https://cdn1.epicgames.com:444/a", "https://a@cdn1.epicgames.com/a", "file:///c:/a" }.Any(Library.PictureHost));
         T("covers: only pictures", Library.DataUri(new byte[] { 0xFF, 0xD8, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0 }).StartsWith("data:image/jpeg;") && Library.DataUri(Encoding.ASCII.GetBytes("<html><body></body>")) == null && Library.DataUri(new byte[0]) == null);

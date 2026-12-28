@@ -282,7 +282,7 @@ static class Library
     // The page only gets a key; what it starts comes from this list, never from the page.
     static volatile Dictionary<string, string> targets = new Dictionary<string, string>();
 
-    class Art { public string Url, Exe; }
+    class Art { public string Url, Exe, Pic; }
     static volatile Dictionary<string, Art> arts = new Dictionary<string, Art>();
 
     public static string SteamLink(string id) { return Regex.IsMatch(id ?? "", @"\A[0-9]{1,10}\z") ? "steam://rungameid/" + id : null; }
@@ -312,11 +312,12 @@ static class Library
         var found = new List<Dictionary<string, object>>();
         try { GameSizes.Steam(found); } catch (Exception e) { Log.Write("library, steam: " + e.Message); }
         try { GameSizes.Epic(found); } catch (Exception e) { Log.Write("library, epic: " + e.Message); }
+        try { Xbox.Read(found); } catch (Exception e) { Log.Write("library, xbox: " + e.Message); }
         var exes = new List<string>();
         try { exes = GameFinder.Installed(GameSettings.Current); } catch (Exception e) { Log.Write("library, windows: " + e.Message); }
         var owned = new List<Dictionary<string, object>>();
         try { owned = GameSizes.EpicOwned(); } catch (Exception e) { Log.Write("library, epic catalog: " + e.Message); }
-        Log.Write("library: " + found.Count(g => (string)g["store"] == "Steam") + " steam, " + found.Count(g => (string)g["store"] == "Epic") + " epic, " + owned.Count + " in the epic account, " + exes.Count + " known to windows");
+        Log.Write("library: " + found.Count(g => (string)g["store"] == "Steam") + " steam, " + found.Count(g => (string)g["store"] == "Epic") + " epic, " + owned.Count + " in the epic account, " + found.Count(g => (string)g["store"] == "Xbox") + " xbox, " + exes.Count + " known to windows");
         return Build(found, exes, owned, GameFinder.NiceName, File.Exists);
     }
 
@@ -336,10 +337,12 @@ static class Library
             string key = store == "Steam" ? "steam:" + g["id"] : run;
             add(key, name, store, g["played"], run, true);
             var same = store == "Epic" ? owned.FirstOrDefault(o => (string)o["id"] == (string)g["id"]) ?? owned.FirstOrDefault(o => string.Equals((string)o["name"], name, StringComparison.OrdinalIgnoreCase)) : null;
-            art[key] = new Art { Url = store == "Steam" ? "https://cdn.cloudflare.steamstatic.com/steam/apps/" + g["id"] + "/library_600x900.jpg" : Js.Str(same, "img"), Exe = Js.Str(g, "exe") };
+            art[key] = new Art { Url = store == "Steam" ? "https://cdn.cloudflare.steamstatic.com/steam/apps/" + g["id"] + "/library_600x900.jpg" : Js.Str(same, "img"), Exe = Js.Str(g, "exe"), Pic = Js.Str(g, "pic") };
         }
         foreach (var exe in exes)
         {
+            string low = exe.ToLowerInvariant(), file = exe.Substring(exe.LastIndexOf('\\') + 1);
+            if ((low.Contains(@"\xboxgames\") || low.Contains(@"\windowsapps\")) && found.Any(g => g.ContainsKey("exes") && ((HashSet<string>)g["exes"]).Contains(file))) continue;      // Windows starts it
             if (found.Any(g => exe.StartsWith(((string)g["dir"]).Replace('/', '\\').TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) continue;   // the store starts it
             string name = nice(exe);
             if (list.Any(g => (string)g["store"] == "" && string.Equals((string)g["name"], name, StringComparison.OrdinalIgnoreCase))) continue;
@@ -379,6 +382,7 @@ static class Library
         string src = null;
         try { src = SteamCover(key); } catch { }
         if (src == null) src = Download(a.Url);
+        try { if (src == null && a.Pic != null && new FileInfo(a.Pic).Length < 3000000) { src = DataUri(File.ReadAllBytes(a.Pic)); icon = src != null; } } catch { }
         if (src == null && a.Exe != null) { src = ExeIcon(a.Exe); icon = src != null; }
         return src;
     }
