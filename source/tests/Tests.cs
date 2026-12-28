@@ -73,6 +73,17 @@ static class Tests
         ke.Tick(khw, 40, "balanced", false, new FanSettings()); ke.ReleaseAll();
         T("Kraken: the pump is left at a safe speed", kr.last == 80 && kr.def == 0);
 
+        // ---- a pump and fans together on a case fan header
+        Func<string, string, string, double, C> role = (found, kind, preset, cpu) =>
+        {
+            var c = new C(); var e = new FanEngine(); var set = FanSettings.From(App.Json.Deserialize<Dictionary<string, object>>("{\"channels\":{\"x\":{\"kind\":\"" + kind + "\"}}}"));
+            for (int i = 0; i < 60; i++) { var h = new HwReading { CpuTemp = cpu }; h.Channels.Add(new FanChannel { Id = "x", Name = "System Fan #2", Kind = found, Control = c, Rpm = 1500, Pct = 60 }); e.Tick(h, 35, preset, false, set); }
+            return c;
+        };
+        T("water cooling on a case header: never under 60 %", role("sys", "aio", "silent", 35).last == 60 && role("sys", "auto", "silent", 35).last == 20);
+        T("water cooling on a case header: faster as the CPU heats up", role("sys", "aio", "balanced", 80).last == 85 && role("sys", "aio", "balanced", 95).last == 100);
+        T("a recognised pump can not be turned into a case fan", role("pump", "sys", "silent", 35).last == 70 && role("sys", "nonsense", "silent", 35).last == 20);
+
         // ---- updates
         string sha, other = new string('a', 64);
         using (var h = SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(file)).Replace("-", "").ToLowerInvariant();

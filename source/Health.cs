@@ -88,7 +88,7 @@ class Alerts
             foreach (var ch in ((IEnumerable)chans).OfType<Dictionary<string, object>>())
             {
                 string kind = Js.Str(ch, "kind"), id = Js.Str(ch, "id"); double? rpm = Js.Num(ch, "rpm");
-                if ((kind != "cpu" && kind != "pump") || id == null || !rpm.HasValue) continue;
+                if ((kind != "cpu" && kind != "pump" && kind != "aio") || id == null || !rpm.HasValue) continue;
                 int n; spinning.TryGetValue(id, out n);
                 if (rpm > 300) spinning[id] = n + 1;
                 Check("fan:" + id, n >= 60 && rpm < 50, rpm > 300, Js.Str(ch, "name"), true, ten, 10, now);

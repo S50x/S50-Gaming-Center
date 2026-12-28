@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.11";
+    public const string Version = "0.0.12";
     // The program is app\S50.exe. "S50 Gaming Center.exe" above it starts it with a clean environment (launcher.c), so
     // everything that starts S50 again must go through Exe.
     public static readonly string Root = Path.GetDirectoryName(Path.GetDirectoryName(Application.ExecutablePath)) ?? "";
@@ -341,7 +341,7 @@ static class App
         GameSettings.Current = GameSettings.From(g);
     }
 
-    // {preset} | {channel, set:{mode, fixed, curve, source}} | {silent:{idle, idleMin, night, from, to, dim}}
+    // {preset} | {channel, set:{mode, fixed, curve, source, kind}} | {silent:{idle, idleMin, night, from, to, dim}}
     static void UpdateFans(Dictionary<string, object> v)
     {
         if (v == null) return;
@@ -356,7 +356,7 @@ static class App
             var c = chans.ContainsKey((string)x) ? chans[(string)x] as Dictionary<string, object> : null;
             if (c == null) chans[(string)x] = c = new Dictionary<string, object>();
             foreach (var kv in (Dictionary<string, object>)v["set"])
-                if (kv.Key == "mode" || kv.Key == "fixed" || kv.Key == "curve" || kv.Key == "source") c[kv.Key] = kv.Value;
+                if (kv.Key == "mode" || kv.Key == "fixed" || kv.Key == "curve" || kv.Key == "source" || kv.Key == "kind") c[kv.Key] = kv.Value;
         }
         if (v.TryGetValue("silent", out x) && x is Dictionary<string, object>)
         {

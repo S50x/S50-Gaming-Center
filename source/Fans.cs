@@ -2,7 +2,7 @@
 // Runs on the sensor thread (the only thread that touches LibreHardwareMonitor).
 // Safety rules, in order:
 //   1. emergency: CPU >= 90°C or GPU >= 85°C -> every controlled fan 100 % until CPU < 85 and GPU < 80
-//   2. floors: pump >= 50 %, CPU fan >= 25 %, other fans >= 20 %, GPU fans >= 30 % (when we drive them)
+//   2. floors: pump >= 50 %, pump and fans on one header >= 60 %, CPU fan >= 25 %, other fans >= 20 %, GPU fans >= 30 % (when we drive them)
 //   3. on exit / crash / lost sensors: hand every fan back to the BIOS / driver (SetDefault)
 using System;
 using System.Collections;
@@ -12,7 +12,7 @@ using System.Runtime.InteropServices;
 
 class FanChannel
 {
-    public string Id, Name, Kind;          // kind: cpu | pump | sys | gpu
+    public string Id, Name, Kind;          // kind: cpu | pump | aio (pump and fans on one header) | sys | gpu
     public object Control;                 // LibreHardwareMonitor IControl
     public double? Rpm, Pct;
     public double? Safe;                   // speed to leave behind when the device has no automatic mode; null = SetDefault
@@ -75,7 +75,7 @@ class FanEngine
     public bool Emergency { get { return emergency; } }
     public bool Active { get { return controls.Count > 0; } }
 
-    public static double Floor(string kind) { return kind == "pump" ? 50 : kind == "cpu" ? 25 : kind == "gpu" ? 30 : 20; }
+    public static double Floor(string kind) { return kind == "aio" ? 60 : kind == "pump" ? 50 : kind == "cpu" ? 25 : kind == "gpu" ? 30 : 20; }
 
     public static double Interp(double[][] curve, double t)
     {
@@ -107,6 +107,14 @@ class FanEngine
         return list.Count >= 2 ? list.ToArray() : null;
     }
 
+    // The board only knows the name of a header, not what is plugged into it, so the user can say what it is.
+    // A pump or graphics card that was recognised stays one: its minimum must not be lost.
+    public static string Role(string found, string chosen)
+    {
+        if (found == "gpu" || found == "pump") return found;
+        return chosen == "cpu" || chosen == "pump" || chosen == "aio" || chosen == "sys" ? chosen : found;
+    }
+
     // Returns what each channel is doing, for the UI.
     public List<object> Tick(HwReading hw, double? gpuTemp, string preset, bool silent, FanSettings s)
     {
@@ -129,8 +137,9 @@ class FanEngine
         {
             Dictionary<string, object> cfg;
             s.Channels.TryGetValue(ch.Id, out cfg);
-            string mode = Str(cfg, "mode", "profile");
-            bool connected = ch.Kind == "gpu" || ch.Kind == "pump" || (ch.Rpm ?? 0) > 0;
+            string mode = Str(cfg, "mode", "profile"), found = ch.Kind;
+            ch.Kind = Role(found, Str(cfg, "kind", "auto"));
+            bool connected = ch.Kind == "gpu" || ch.Kind == "pump" || ch.Kind == "aio" || (ch.Rpm ?? 0) > 0;
             double? target = null;   // null = BIOS / driver decides
 
             if (ch.Locked) { controls.Remove(ch.Id); applied.Remove(ch.Id); }   // let go without a last word
@@ -152,7 +161,7 @@ class FanEngine
 
             double cur;
             ui.Add(new Dictionary<string, object> {
-                { "id", ch.Id }, { "name", ch.Name }, { "kind", ch.Kind }, { "connected", connected },
+                { "id", ch.Id }, { "name", ch.Name }, { "kind", ch.Kind }, { "found", found }, { "connected", connected },
                 { "rpm", ch.Rpm.HasValue ? (object)Math.Round(ch.Rpm.Value) : null },
                 { "pct", ch.Pct.HasValue ? (object)Math.Round(ch.Pct.Value) : null },
                 { "target", applied.TryGetValue(ch.Id, out cur) ? (object)Math.Round(cur) : null },
@@ -180,7 +189,7 @@ class FanEngine
         if (eff == "full") return 100;
         if (ch.Kind == "pump") return PumpFixed.ContainsKey(eff) ? PumpFixed[eff] : 85;
         if (ch.Kind == "gpu") return eff == "performance" ? Interp(GpuPerfCurve, gpuT) : (double?)null;   // driver curve otherwise
-        var curves = ch.Kind == "cpu" ? CpuCurves : SysCurves;
+        var curves = ch.Kind == "cpu" || ch.Kind == "aio" ? CpuCurves : SysCurves;
         return Interp(curves.ContainsKey(eff) ? curves[eff] : curves["balanced"], ch.Kind == "sys" ? Max(cpuT, gpuT) : cpuT);
     }
 

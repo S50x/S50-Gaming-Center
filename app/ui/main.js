@@ -17,7 +17,7 @@ const FT={
   presets:{silent:['Silent','Quiet, a bit warmer'],balanced:['Balanced','Everyday'],performance:['Performance','Cooler, louder'],full:['Full speed','Everything 100 %'],bios:['BIOS','The board decides']},
   modes:{profile:'Follow profile',fixed:'Fixed speed',curve:'Custom curve',bios:'BIOS / driver'},
   sources:{auto:'Auto',cpu:'CPU temp',gpu:'GPU temp',max:'Hotter of CPU / GPU'},
-  kinds:{cpu:'CPU fan',pump:'AIO pump',sys:'Case fan',gpu:'Graphics card'},
+  kindT:'What is connected here',kinds:{cpu:'CPU fan',pump:'AIO pump',aio:'Water cooling (pump + fans)',sys:'Case fan',gpu:'Graphics card'},
   st:{active:'Fan control active',idle:'Silent mode — PC idle',night:'Silent mode — night',emergency:'Too hot — all fans at 100 %',bios:'Fans controlled by the BIOS',none:'No controllable fans found'},
   tn:{cpu:'CPU',gpu:'GPU',vrm:'VRM',chipset:'Chipset',system:'System',liquid:'Liquid'},camOpen:'NZXT CAM is open and runs the NZXT fans. Close it to control them here.',notConn:'Not connected',driver:'BIOS / driver',min:'min',floor:'minimum'},
  ar:{fanProfile:'وضع المراوح',temps:'الحرارة',fanList:'المراوح',showUnconnected:'إظهار المنافذ الفاضية',silentTitle:'الوضع الصامت التلقائي',
@@ -27,7 +27,7 @@ const FT={
   presets:{silent:['صامت','هادي وأدفى شوي'],balanced:['متوازن','للاستخدام اليومي'],performance:['أداء','أبرد وأعلى صوت'],full:['أقصى سرعة','كل شي 100٪'],bios:['البايوس','اللوحة تقرر']},
   modes:{profile:'حسب الوضع',fixed:'سرعة ثابتة',curve:'منحنى مخصص',bios:'البايوس / التعريف'},
   sources:{auto:'تلقائي',cpu:'حرارة المعالج',gpu:'حرارة الكرت',max:'الأحر من المعالج والكرت'},
-  kinds:{cpu:'مروحة المعالج',pump:'مضخة التبريد المائي',sys:'مروحة الكيسة',gpu:'كرت الشاشة'},
+  kindT:'وش موصول هنا',kinds:{cpu:'مروحة المعالج',pump:'مضخة التبريد المائي',aio:'تبريد مائي (مضخة + مراوح)',sys:'مروحة الكيسة',gpu:'كرت الشاشة'},
   st:{active:'التحكم بالمراوح شغال',idle:'الوضع الصامت — الجهاز فاضي',night:'الوضع الصامت — الليل',emergency:'الحرارة عالية — كل المراوح 100٪',bios:'المراوح بيد البايوس',none:'ما لقيت مراوح أقدر أتحكم فيها'},
   tn:{cpu:'المعالج',gpu:'الكرت',vrm:'VRM',chipset:'الشيبست',system:'اللوحة',liquid:'السائل'},camOpen:'برنامج NZXT CAM مفتوح وماسك مراوح NZXT. اقفله عشان تتحكم فيها من هنا.',notConn:'مو موصولة',driver:'البايوس / التعريف',min:'دقيقة',floor:'الحد الأدنى'}};
 const GT={
@@ -171,7 +171,7 @@ function renderFans(s){
   const tp=Object.assign({cpu:(s.cpu||{}).temp,gpu:(s.gpu||{}).temp},fc.temps||{}),tn=t('tn');
   put($('fanTemps'),['cpu','gpu','vrm','chipset','system','liquid'].filter(k=>k!=='liquid'||tp[k]!=null).map(k=>`<div><span class="dim">${tn[k]}</span><b style="color:${tCol(tp[k])}">${tp[k]!=null?Math.round(tp[k])+'°':'—'}</b></div>`).join(''));
   const vis=chans.filter(c=>showAll||c.connected);
-  const key=lang+'|'+showAll+'|'+vis.map(c=>c.id+':'+(chCfg(c.id).mode||c.mode)).join(',');
+  const key=lang+'|'+showAll+'|'+vis.map(c=>c.id+':'+(chCfg(c.id).mode||c.mode)+c.kind+c.connected).join(',');
   if(key!==fanKey&&!dragging){fanKey=key;buildChannels(vis)}
   vis.forEach(c=>{const row=document.querySelector(`.ch[data-id="${CSS.escape(c.id)}"]`);if(!row)return;
     row.querySelector('.rpm').innerHTML=c.rpm!=null?`${c.rpm} <span>RPM</span>`:'—';
@@ -187,9 +187,9 @@ function renderFans(s){
 }
 function buildChannels(vis){
   const modes=t('modes'),srcs=t('sources'),kinds=t('kinds');
-  $('chList').innerHTML=vis.map(c=>{const cc=chCfg(c.id),mode=cc.mode||c.mode||'profile',color=c.kind==='gpu'?'var(--nv)':c.kind==='cpu'||c.kind==='pump'?'var(--amd)':'var(--msi)';
+  $('chList').innerHTML=vis.map(c=>{const cc=chCfg(c.id),mode=cc.mode||c.mode||'profile',color=c.kind==='gpu'?'var(--nv)':c.kind==='cpu'||c.kind==='pump'||c.kind==='aio'?'var(--amd)':'var(--msi)';
     return `<div class="ch" data-id="${esc(c.id)}"><div class="chHead">
-      <div class="nm"><b>${esc(c.name)}</b><small>${kinds[c.kind]||''}${c.connected?'':' · '+t('notConn')}</small></div>
+      <div class="nm"><b>${esc(c.name)}</b><small>${c.found==='gpu'||c.found==='pump'?kinds[c.kind]:`<select class="kind" title="${t('kindT')}" aria-label="${t('kindT')}">${['sys','cpu','pump','aio'].map(k=>`<option value="${k}" ${c.kind===k?'selected':''}>${kinds[k]}</option>`).join('')}</select>`}${c.connected?'':' · '+t('notConn')}</small></div>
       <div class="rpm">—</div>
       <div><div class="pctbar"><i style="background:${color}"></i></div><div class="kv"><span class="pctv"></span><span class="dim">${t('floor')} ${c.floor}%</span></div></div>
       <select class="mode">${Object.entries(modes).map(([k,v])=>`<option value="${k}" ${mode===k?'selected':''}>${v}</option>`).join('')}</select></div>
@@ -199,6 +199,7 @@ function buildChannels(vis){
       </div></div>`}).join('');
   document.querySelectorAll('.ch').forEach(row=>{const id=row.dataset.id,c=vis.find(x=>x.id===id);
     row.querySelector('.mode').onchange=e=>{const set={mode:e.target.value};if(set.mode==='curve'&&!chCfg(id).curve)set.curve=DEF_CURVE;setChLocal(id,set);fanSend({channel:id,set});fanKey='';renderFans(state)};
+    const kd=row.querySelector('.kind');if(kd)kd.onchange=()=>{setChLocal(id,{kind:kd.value});fanSend({channel:id,set:{kind:kd.value}})};
     const fx=row.querySelector('.fx');if(fx){fx.oninput=()=>row.querySelector('.fxv').textContent=fx.value+'%';fx.onchange=()=>{setChLocal(id,{fixed:+fx.value});fanSend({channel:id,set:{fixed:+fx.value}})}}
     const src=row.querySelector('.src');if(src)src.onchange=()=>{setChLocal(id,{source:src.value});fanSend({channel:id,set:{source:src.value}})};
     const cv=row.querySelector('svg.curve');if(cv){drawCurve(cv,c);curveDrag(cv,id,c)}});

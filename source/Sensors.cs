@@ -83,6 +83,8 @@ class Sensors
                     if (hw.CpuPower.HasValue) c["power"] = Math.Round(hw.CpuPower.Value);
                     if (hw.CpuClock.HasValue) c["clock"] = Math.Round(hw.CpuClock.Value);
                     if (hw.CpuFan.HasValue) c["fan"] = Math.Round(hw.CpuFan.Value);
+                    // the header the user marked as the CPU's cooling, when the board has no CPU fan turning
+                    if (!(hw.CpuFan > 0)) foreach (var ch in hw.Channels) if ((ch.Kind == "aio" || ch.Kind == "cpu") && ch.Rpm > 0) { c["fan"] = Math.Round(ch.Rpm.Value); break; }
                     d["fans"] = hw.Fans;
                     d["hwSource"] = hw.Source;
                 }
