@@ -124,6 +124,13 @@ static class GameFinder
         return known.Contains(path);
     }
 
+    // games on this PC that Windows has recognised or the user has added
+    public static List<string> Installed(GameSettings s)
+    {
+        RefreshKnown();
+        return s.Added.Concat(known).Distinct(StringComparer.OrdinalIgnoreCase).Where(p => IsGame(p, s) && File.Exists(p)).ToList();
+    }
+
     public static string NiceName(string path)
     {
         string p = path.ToLowerInvariant();

@@ -107,6 +107,18 @@ static class Tests
         T("uninstall: the right page for each store", GameSizes.UninstallLink("Steam", "730") == "steam://uninstall/730" && GameSizes.UninstallLink("Epic", "").StartsWith("com.epicgames.launcher:") && GameSizes.UninstallLink("Windows", null) == "ms-settings:appsfeatures");
         T("uninstall: nothing else gets through", new[] { "", null, "730/../x", "730\n", "calc.exe", "12345678901" }.All(x => GameSizes.UninstallLink("Steam", x) == null) && GameSizes.UninstallLink("x", "730") == null && GameSizes.UninstallLink(null, null) == null);
 
+        // ---- my games
+        Func<string, string, string, string, Dictionary<string, object>> epic = (ns, it, ap, mn) => new Dictionary<string, object> { { "CatalogNamespace", ns }, { "CatalogItemId", it }, { "AppName", ap }, { "MainGameAppName", mn } };
+        T("library: Epic link, no add-ons, nothing odd", Library.EpicLink(epic("fn", "4fe7", "Fortnite", "Fortnite")) == "com.epicgames.launcher://apps/fn%3A4fe7%3AFortnite?action=launch&silent=true"
+            && Library.EpicLink(epic("fn", "4fe7", "Dlc", "Fortnite")) == null && Library.EpicLink(epic("fn", "4&x=1", "A", "")) == null && Library.EpicLink(epic(null, "a", "b", "")) == null);
+        T("library: Steam link", Library.SteamLink("730") == "steam://rungameid/730" && Library.SteamLink("73 0") == null && Library.SteamLink(null) == null);
+        Func<string, string, string, string, string, long, Dictionary<string, object>> got = (n, st, id, dr, rn, pl) => new Dictionary<string, object> { { "name", n }, { "store", st }, { "id", id }, { "dir", dr }, { "run", rn }, { "played", pl } };
+        var lib = Library.Build(new List<Dictionary<string, object>> { got("Old", "Steam", "1", @"C:\S\steamapps\common\Old", "steam://rungameid/1", 5), got("CS", "Steam", "730", @"C:\S\steamapps\common\CS", "steam://rungameid/730", 9), got("Proton 9.0", "Steam", "2", @"C:\S\steamapps\common\P", "steam://rungameid/2", 0), got("Dlc", "Epic", "", @"D:\E\F", null, 0) },
+            new List<string> { @"c:\s\steamapps\common\cs\cs2.exe", @"D:\G\a.exe", @"D:\G\b.exe", @"C:\Riot Games\VALORANT\live\v.exe" }, p => p.StartsWith(@"D:\G") ? "Mine" : "VALORANT", p => p.EndsWith("RiotClientServices.exe")).Cast<Dictionary<string, object>>().ToList();
+        T("library: last played first, each game once, no tools or add-ons", string.Join(",", lib.Select(g => (string)g["name"])) == "CS,Old,Mine,VALORANT");
+        T("library: starts only what it listed", Library.Target("steam:730") == "steam://rungameid/730" && Library.Target((string)lib[3]["key"]) == @"C:\Riot Games\Riot Client\RiotClientServices.exe" && Library.Target("calc.exe") == null && Library.Target(null) == null && !Library.Play(@"exe:c:\windows\system32\calc.exe"));
+        T("library: Xbox games start through their helper", Library.Starter(@"D:\XboxGames\Halo\Content\bin\halo.exe", p => true) == @"D:\XboxGames\Halo\Content\gamelaunchhelper.exe" && Library.Starter(@"D:\XboxGames\Halo\Content\bin\halo.exe", p => false).EndsWith("halo.exe"));
+
         // ---- the End button
         T("end: normal programs and launchers", Gaming.MayEnd(@"D:\Steam\steam.exe") && Gaming.MayEnd(@"C:\Program Files\WindowsApps\Spotify\Spotify.exe"));
         T("end: never Windows, security, anti-cheat, WebView2 or S50", !new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), @"D:\bdagent.exe", @"D:\MsMpEng.exe",

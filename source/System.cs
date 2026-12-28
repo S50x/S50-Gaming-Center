@@ -155,9 +155,9 @@ static class GameSizes
         return list.Where(g => (double)g["gb"] >= 0.1).OrderByDescending(g => (double)g["gb"]).Take(60).Select(g => (object)g).ToList();
     }
 
-    static void Add(List<Dictionary<string, object>> l, string name, double bytes, string folder, string store, long played, string id)
+    static void Add(List<Dictionary<string, object>> l, string name, double bytes, string folder, string store, long played, string id, string dir, string run)
     {
-        l.Add(new Dictionary<string, object> { { "name", name }, { "gb", Math.Round(bytes / 1073741824.0, 1) }, { "drive", folder.Length > 1 ? folder.Substring(0, 2).ToUpperInvariant() : "" }, { "store", store }, { "played", played }, { "id", id } });
+        l.Add(new Dictionary<string, object> { { "name", name }, { "gb", Math.Round(bytes / 1073741824.0, 1) }, { "drive", folder.Length > 1 ? folder.Substring(0, 2).ToUpperInvariant() : "" }, { "store", store }, { "played", played }, { "id", id }, { "dir", dir }, { "run", run } });
     }
 
     // S50 deletes nothing itself: Steam asks and removes its game (the same link Steam gives Windows for it), Epic has no
@@ -174,10 +174,14 @@ static class GameSizes
         return m.Success ? m.Groups[1].Value : "";
     }
 
-    static void Steam(List<Dictionary<string, object>> l)
+    public static string SteamRoot()
     {
-        string root;
-        using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")) root = k == null ? null : k.GetValue("SteamPath") as string;
+        using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")) return k == null ? null : k.GetValue("SteamPath") as string;
+    }
+
+    public static void Steam(List<Dictionary<string, object>> l)
+    {
+        string root = SteamRoot();
         if (string.IsNullOrEmpty(root)) return;
         string lib = Path.Combine(root, "steamapps", "libraryfolders.vdf");
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(root) };
@@ -193,12 +197,13 @@ static class GameSizes
                 double size; long played;
                 double.TryParse(Vdf(t, "SizeOnDisk"), out size); long.TryParse(Vdf(t, "LastPlayed"), out played);
                 if (name == "" || name.StartsWith("Steamworks Common")) continue;
-                Add(l, name, size, r, "Steam", played, Path.GetFileNameWithoutExtension(f).Substring("appmanifest_".Length));
+                string id = Path.GetFileNameWithoutExtension(f).Substring("appmanifest_".Length);
+                Add(l, name, size, r, "Steam", played, id, Path.Combine(apps, "common", Vdf(t, "installdir")), Library.SteamLink(id));
             }
         }
     }
 
-    static void Epic(List<Dictionary<string, object>> l)
+    public static void Epic(List<Dictionary<string, object>> l)
     {
         string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"Epic\EpicGamesLauncher\Data\Manifests");
         if (!Directory.Exists(dir)) return;
@@ -207,8 +212,99 @@ static class GameSizes
             var d = Js.Load(f);
             string name = Js.Str(d, "DisplayName"), loc = Js.Str(d, "InstallLocation");
             if (name == null || loc == null || !Directory.Exists(loc)) continue;
-            Add(l, name, Js.Num(d, "InstallSize") ?? 0, loc, "Epic", 0, "");
+            Add(l, name, Js.Num(d, "InstallSize") ?? 0, loc, "Epic", 0, "", loc, Library.EpicLink(d));
         }
+    }
+}
+
+// ==================================================================== my games: every game S50 can find, and starting it
+static class Library
+{
+    // The page only gets a key; what it starts comes from this list, never from the page.
+    static volatile Dictionary<string, string> targets = new Dictionary<string, string>();
+
+    public static string SteamLink(string id) { return Regex.IsMatch(id ?? "", @"\A[0-9]{1,10}\z") ? "steam://rungameid/" + id : null; }
+
+    // null for add-ons and for a manifest that does not look right
+    public static string EpicLink(Dictionary<string, object> d)
+    {
+        string ns = Js.Str(d, "CatalogNamespace"), item = Js.Str(d, "CatalogItemId"), app = Js.Str(d, "AppName"), main = Js.Str(d, "MainGameAppName");
+        if (!string.IsNullOrEmpty(main) && main != app) return null;
+        if (new[] { ns, item, app }.Any(x => !Regex.IsMatch(x ?? "", @"\A[A-Za-z0-9_-]{1,100}\z"))) return null;
+        return "com.epicgames.launcher://apps/" + ns + "%3A" + item + "%3A" + app + "?action=launch&silent=true";
+    }
+
+    // Some games only start through a small program next to them.
+    public static string Starter(string exe, Func<string, bool> exists)
+    {
+        int i = exe.IndexOf(@"\riot games\", StringComparison.OrdinalIgnoreCase);
+        if (i >= 0) { string riot = exe.Substring(0, i) + @"\Riot Games\Riot Client\RiotClientServices.exe"; if (exists(riot)) return riot; }
+        i = exe.IndexOf(@"\xboxgames\", StringComparison.OrdinalIgnoreCase);
+        int c = i < 0 ? -1 : exe.IndexOf(@"\content\", i, StringComparison.OrdinalIgnoreCase);
+        if (c >= 0) { string xbox = exe.Substring(0, c) + @"\Content\gamelaunchhelper.exe"; if (exists(xbox)) return xbox; }
+        return exe;
+    }
+
+    public static List<object> Read()
+    {
+        var found = new List<Dictionary<string, object>>();
+        try { GameSizes.Steam(found); } catch (Exception e) { Log.Write("library, steam: " + e.Message); }
+        try { GameSizes.Epic(found); } catch (Exception e) { Log.Write("library, epic: " + e.Message); }
+        var exes = new List<string>();
+        try { exes = GameFinder.Installed(GameSettings.Current); } catch (Exception e) { Log.Write("library, windows: " + e.Message); }
+        return Build(found, exes, GameFinder.NiceName, File.Exists);
+    }
+
+    public static List<object> Build(List<Dictionary<string, object>> found, List<string> exes, Func<string, string> nice, Func<string, bool> exists)
+    {
+        var map = new Dictionary<string, string>(); var list = new List<Dictionary<string, object>>();
+        Action<string, string, string, object, string> add = (key, name, store, played, run) =>
+        {
+            if (map.ContainsKey(key)) return;
+            map[key] = run;
+            list.Add(new Dictionary<string, object> { { "key", key }, { "name", name }, { "store", store }, { "played", played } });
+        };
+        foreach (var g in found)
+        {
+            string run = (string)g["run"], name = (string)g["name"], store = (string)g["store"];
+            if (run == null || Regex.IsMatch(name, @"\A(Proton |Steam Linux Runtime|Steamworks )")) continue;
+            add(store == "Steam" ? "steam:" + g["id"] : run, name, store, g["played"], run);
+        }
+        foreach (var exe in exes)
+        {
+            if (found.Any(g => exe.StartsWith(((string)g["dir"]).Replace('/', '\\').TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) continue;   // the store starts it
+            string name = nice(exe);
+            if (list.Any(g => (string)g["store"] == "" && string.Equals((string)g["name"], name, StringComparison.OrdinalIgnoreCase))) continue;
+            add("exe:" + exe.ToLowerInvariant(), name, "", 0L, Starter(exe, exists));
+        }
+        targets = map;
+        return list.OrderByDescending(g => Convert.ToInt64(g["played"])).ThenBy(g => (string)g["name"], StringComparer.CurrentCultureIgnoreCase).Take(300).Select(g => (object)g).ToList();
+    }
+
+    public static string Target(string key) { string v; return key != null && targets.TryGetValue(key, out v) ? v : null; }
+
+    // through the desktop shell, so a game never gets S50's administrator rights
+    public static bool Play(string key)
+    {
+        string run = Target(key);
+        if (run == null || (key.StartsWith("exe:") && !File.Exists(run))) return false;
+        Log.Write("play: " + run);
+        Safe.ShellOpen(run);
+        return true;
+    }
+
+    // The cover Steam already keeps on this PC, handed to the page unopened. null: none.
+    public static string Cover(string key)
+    {
+        if (key == null || !key.StartsWith("steam:") || Target(key) == null) return null;
+        string root = GameSizes.SteamRoot(), id = key.Substring(6);
+        if (string.IsNullOrEmpty(root)) return null;
+        string cache = Path.Combine(root, "appcache", "librarycache"), dir = Path.Combine(cache, id);
+        var files = new List<string> { Path.Combine(cache, id + "_library_600x900.jpg") };      // older Steam
+        if (Directory.Exists(dir))
+            foreach (var n in new[] { "library_600x900.jpg", "library_capsule.jpg" }) files.AddRange(Directory.GetFiles(dir, n, SearchOption.AllDirectories));
+        var f = files.Where(File.Exists).Select(x => new FileInfo(x)).FirstOrDefault(x => x.Length > 0 && x.Length < 600000);
+        return f == null ? null : "data:image/jpeg;base64," + Convert.ToBase64String(File.ReadAllBytes(f.FullName));
     }
 }
 

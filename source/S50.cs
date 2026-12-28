@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.14";
+    public const string Version = "0.0.15";
     // The program is app\S50.exe. "S50 Gaming Center.exe" above it starts it with a clean environment (launcher.c), so
     // everything that starts S50 again must go through Exe.
     public static readonly string Root = Path.GetDirectoryName(Path.GetDirectoryName(Application.ExecutablePath)) ?? "";
@@ -284,6 +284,28 @@ static class App
                 break;
             case "games":
                 reply(new Dictionary<string, object> { { "type", "games" }, { "games", GameSizes.Read() } });
+                return;
+            case "library":
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try
+                    {
+                        var all = Library.Read();
+                        TrayHost.OnUi(() => { try { reply(new Dictionary<string, object> { { "type", "library" }, { "games", all } }); } catch { } });
+                        foreach (Dictionary<string, object> g in all)
+                        {
+                            string key = (string)g["key"], src = null;
+                            try { src = Library.Cover(key); } catch { }
+                            if (src != null) TrayHost.OnUi(() => { try { reply(new Dictionary<string, object> { { "type", "cover" }, { "key", key }, { "src", src } }); } catch { } });
+                        }
+                    }
+                    catch (Exception e) { Log.Write("library: " + e.Message); }
+                });
+                return;
+            case "play":
+                string game = m["v"] as string; bool started = false;
+                try { started = Library.Play(game); } catch (Exception e) { Log.Write("play: " + e.Message); }
+                reply(new Dictionary<string, object> { { "type", "played" }, { "key", game }, { "ok", started } });
                 return;
             case "uninstall":
                 var un = m["v"] as Dictionary<string, object>;

@@ -1,4 +1,5 @@
 const ICON={
+ library:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M10 8.5v7l6-3.5z"/>',
  dash:'<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
  gaming:'<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15a3 3 0 0 0 5.4 2l1.1-1.5h7l1.1 1.5A3 3 0 0 0 22 15l-.7-6.4A4 4 0 0 0 17.3 5z"/>',
  fans:'<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 3M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-3-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-3M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l3 4"/>',
@@ -8,7 +9,7 @@ const ICON={
  sessions:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 3"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const PAGES=['dash','gaming','fans','power','storage','sessions','settings'];
+const PAGES=['dash','library','gaming','fans','power','storage','sessions','settings'];
 const FT={
  en:{fanProfile:'Fan profile',temps:'Temperatures',fanList:'Fans',showUnconnected:'Show empty headers',silentTitle:'Auto silent mode',
   silentIdle:'When the PC is idle',silentIdleD:'No mouse or keyboard and low load. Ends the moment you touch the mouse.',
@@ -60,7 +61,7 @@ const GT={
   gList:'الألعاب',gListD:'لعبة ما تعرّف عليها؟ افتحها مرة، وارجع هنا وأضفها.',gAdd:'هذي لعبة',gNot:'مو لعبة',gUndo:'شيل',gAdded:'أضفتها أنت',gIgn:'ما تنحسب لعبة',gRec:'كانت قدامك قبل شوي',
   gpPlan:'خطة الأداء العالي',gpFans:'المراوح',gpClosed:'انقفل',gFanNote:'وضع القيمنق مشغّل'}};
 const T={
- en:{tagline:'Gaming center',sensors:'Sensor source',dash:'Dashboard',gaming:'Gaming',fans:'Fans',rgb:'Lighting',power:'Power',storage:'Storage',sessions:'Sessions',settings:'Settings',
+ en:{tagline:'Gaming center',sensors:'Sensor source',dash:'Dashboard',library:'My games',gaming:'Gaming',fans:'Fans',rgb:'Lighting',power:'Power',storage:'Storage',sessions:'Sessions',settings:'Settings',
   cpu:'CPU',gpu:'GPU',ram:'RAM',network:'Network',ping:'Ping',temp:'Temperature',clock:'Clock',power_:'Power',fan:'Fan',load:'Load',topProcs:'Top processes',end:'End',endQ:'Sure?',endD:'Ends the program. Unsaved work in it is lost.',ended:'Ended',endNo:'Could not end',endAdm:'. Turn on administrator mode and try again.',more:'Show more',less:'Show less',ramCol:'RAM',
   needHwTitle:'CPU temperature and board fans need a sensor source',needHw:{admin:'They can only be read in administrator mode.',pawnio:'They need PawnIO, a small free driver. Install it, then close S50 from its icon next to the clock and open it again.',restart:'PawnIO is installed. Close S50 from its icon next to the clock and open it again.'},getPawn:'Get PawnIO',
   general:'General',language:'Language',languageD:'Interface language and direction',startup:'Start with Windows',startupD:'Starts in the tray when you sign in',
@@ -69,7 +70,7 @@ const T={
   pos:{tl:'Top left',tc:'Top centre',tr:'Top right',bl:'Bottom left',bc:'Bottom centre',br:'Bottom right',custom:'Where I dragged it'},layout:{horizontal:'Horizontal',vertical:'Vertical'},
   items:{'game.fps':'FPS','game.low':'1 % low','game.ms':'Frame time','game.limit':'Limited by','cpu.temp':'CPU temp','cpu.load':'CPU load','cpu.clock':'CPU clock','cpu.power':'CPU power','gpu.temp':'GPU temp','gpu.load':'GPU load','gpu.clock':'GPU clock','gpu.power':'GPU power','gpu.vram':'VRAM','ram.used':'RAM used','ram.load':'RAM load','net.ping':'Ping','sys.time':'Time'},
   none:'Not set up yet'},
- ar:{tagline:'مركز القيمنق',sensors:'مصدر الحساسات',dash:'لوحة المعلومات',gaming:'القيمنق',fans:'المراوح',rgb:'الإضاءة',power:'الطاقة',storage:'التخزين',sessions:'الجلسات',settings:'الإعدادات',
+ ar:{tagline:'مركز القيمنق',sensors:'مصدر الحساسات',dash:'لوحة المعلومات',library:'ألعابي',gaming:'القيمنق',fans:'المراوح',rgb:'الإضاءة',power:'الطاقة',storage:'التخزين',sessions:'الجلسات',settings:'الإعدادات',
   cpu:'المعالج',gpu:'كرت الشاشة',ram:'الرام',network:'الشبكة',ping:'البنق',temp:'الحرارة',clock:'التردد',power_:'الواط',fan:'المروحة',load:'الضغط',topProcs:'البرامج الأكثر استهلاكًا',end:'إنهاء',endQ:'متأكد؟',endD:'يقفل البرنامج، وأي شغل ما انحفظ فيه يضيع.',ended:'تم إنهاء',endNo:'ما قدرت أنهي',endAdm:'. فعّل وضع المدير وجرّب من جديد.',more:'عرض المزيد',less:'عرض أقل',ramCol:'الرام',
   needHwTitle:'حرارة المعالج ومراوح اللوحة تحتاج مصدر حساسات',needHw:{admin:'ما تنقرأ إلا في وضع المدير.',pawnio:'تحتاج PawnIO، تعريف صغير ومجاني. ثبّته، وبعدها اقفل S50 من أيقونته جنب الساعة وافتحه من جديد.',restart:'تعريف PawnIO مثبّت. اقفل S50 من أيقونته جنب الساعة وافتحه من جديد.'},getPawn:'تنزيل PawnIO',
   general:'عام',language:'اللغة',languageD:'لغة الواجهة واتجاهها',startup:'التشغيل مع ويندوز',startupD:'يشتغل جنب الساعة أول ما تسجّل دخول',
