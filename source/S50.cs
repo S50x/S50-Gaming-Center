@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.12";
+    public const string Version = "0.0.13";
     // The program is app\S50.exe. "S50 Gaming Center.exe" above it starts it with a clean environment (launcher.c), so
     // everything that starts S50 again must go through Exe.
     public static readonly string Root = Path.GetDirectoryName(Path.GetDirectoryName(Application.ExecutablePath)) ?? "";
@@ -128,6 +128,7 @@ static class App
 
     // ------------------------------------------------------------------ config
     static readonly Dictionary<string, object> OverlayDefaults = new Dictionary<string, object> {
+        { "off", false },      // turned off by the user: stays off, in games too, until the user turns it on
         { "enabled", false }, { "pos", "tc" }, { "opacity", 55 }, { "scale", 100 }, { "layout", "horizontal" },
         { "lock", false }, { "topmost", true }, { "snap", true }, { "x", null }, { "y", null },
         { "items", new ArrayList { "cpu.temp", "cpu.load", "gpu.temp", "gpu.load", "ram.used", "sys.time" } } };
@@ -230,6 +231,7 @@ static class App
                 if (data != null)
                     foreach (var kv in data)
                         if (OverlayDefaults.ContainsKey(kv.Key) && kv.Key != "x" && kv.Key != "y") Overlay[kv.Key] = kv.Value;
+                if (data != null && data.ContainsKey("enabled")) Overlay["off"] = !Js.Bool(Overlay, "enabled", false);
                 if (data != null && data.ContainsKey("pos")) { Overlay["x"] = null; Overlay["y"] = null; }
                 SaveConfig();
                 TrayHost.Current.RefreshMenu();
@@ -339,6 +341,7 @@ static class App
             if (Array.IndexOf(new[] { "enabled", "overlay", "power", "fans", "close", "added", "ignored" }, kv.Key) >= 0) g[kv.Key] = kv.Value;
         SaveConfig();
         GameSettings.Current = GameSettings.From(g);
+        if (v.ContainsKey("overlay") && GameSettings.Current.Overlay) { Overlay["off"] = false; SaveConfig(); }   // asked for it in games again
     }
 
     // {preset} | {channel, set:{mode, fixed, curve, source, kind}} | {silent:{idle, idleMin, night, from, to, dim}}
@@ -471,8 +474,7 @@ class TrayHost : Form
 
     void ToggleOverlay()
     {
-        if (Gaming.Playing && GameSettings.Current.Overlay) { OverlayData.HiddenInGame = !OverlayData.HiddenInGame; UpdateOverlay(); return; }
-        App.Overlay["enabled"] = !(App.Overlay["enabled"] is bool && (bool)App.Overlay["enabled"]);
+        OverlayData.Toggle(App.Overlay);
         App.SaveConfig();
         RefreshMenu();
         UpdateOverlay();
@@ -484,7 +486,7 @@ class TrayHost : Form
         var menu = new ContextMenuStrip { RightToLeft = App.Lang == "ar" ? RightToLeft.Yes : RightToLeft.No };
         menu.Items.Add(App.Tr("فتح البرنامج", "Open"), null, (s, e) => OpenWindow());
         var ov = new ToolStripMenuItem(App.Tr("الشاشة العائمة", "Overlay") + "   Ctrl+Shift+O", null, (s, e) => ToggleOverlay());
-        ov.Checked = App.Overlay["enabled"] is bool && (bool)App.Overlay["enabled"];
+        ov.Checked = Js.Bool(App.Overlay, "enabled", false) && !Js.Bool(App.Overlay, "off", false);
         menu.Items.Add(ov);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(App.Tr("إيقاف البرنامج", "Quit"), null, (s, e) => Quit());
@@ -529,7 +531,20 @@ class TrayHost : Form
 // ====================================================================== overlay tiles
 static class OverlayData
 {
-    public static bool HiddenInGame;      // Ctrl+Shift+O while the overlay is shown by gaming mode: hide it for this game only
+    static bool shown, byGame;            // is it on the screen now, and does gaming mode show it
+
+    public static bool Decide(Dictionary<string, object> o, bool gameInFront, bool showInGames)
+    {
+        byGame = gameInFront && showInGames;
+        return shown = !Js.Bool(o, "off", false) && (byGame || Js.Bool(o, "enabled", false));
+    }
+
+    // Ctrl+Shift+O and the tray menu
+    public static void Toggle(Dictionary<string, object> o)
+    {
+        o["off"] = shown;
+        if (!shown && !byGame) o["enabled"] = true;
+    }
 
     static string TempCol(double t) { return t >= 85 ? "#ff4d55" : t >= 70 ? "#ffb020" : "#5fd38d"; }
     static string LoadCol(double v) { return v >= 90 ? "#ff4d55" : v >= 70 ? "#ffb020" : null; }
@@ -580,13 +595,9 @@ static class OverlayData
         }
         var d = new Dictionary<string, object>(o);
         d["tiles"] = tiles;
-        if (playing)
-        {
-            bool front = game.ContainsKey("focused") && (bool)game["focused"];
-            if (front && GameSettings.Current.Overlay) d["enabled"] = !HiddenInGame;
-            if (front) d["lock"] = true;      // never catch a click meant for the game
-        }
-        else HiddenInGame = false;
+        bool front = playing && game.ContainsKey("focused") && (bool)game["focused"];
+        d["enabled"] = Decide(o, front, GameSettings.Current.Overlay);
+        if (front) d["lock"] = true;      // never catch a click meant for the game
         d["theme"] = "dark";
         d["label_color"] = "#9aa1ad";
         return d;

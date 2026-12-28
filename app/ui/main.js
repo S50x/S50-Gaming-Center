@@ -37,7 +37,7 @@ const GT={
    cpu:['Limited by the CPU or the game engine','Lower graphics won’t help. Raise resolution or quality for free, or lower crowds, physics and view distance.'],
    cap:['Held by an FPS limit','V-Sync or a frame limiter is holding it here. The hardware has room to spare.']},
   gMode:'Gaming mode',gOn:'Turn on by itself when a game starts',gOnD:'Everything goes back when you close the game.',
-  gOv:'Show the overlay in games',gOvD:'Clicks always pass through to the game. Hidden in exclusive fullscreen; use borderless.',
+  gOv:'Show the overlay in games',gOvD:'Ctrl+Shift+O turns it off, and it stays off until you turn it on. Clicks always pass through to the game. Hidden in exclusive fullscreen; use borderless.',
   gPow:'Power plan',gPowD:'Switches Balanced or Power saver to High performance. A faster plan is left as it is.',
   gFans:'Fan profile while playing',gFansD:'Your usual profile returns afterwards.',keep:'Don’t change',
   gClose:'Close these apps while playing',gCloseD:'Picked apps are closed when a game starts and reopened after it. An app that asks about unsaved work is left open.',gLoad:'Looking at running apps…',
@@ -49,7 +49,7 @@ const GT={
    cpu:['محدودة بالمعالج أو محرك اللعبة','تنزيل الرسوميات ما يفيد. ارفع الدقة أو الجودة ببلاش، أو نزّل الزحمة والفيزياء ومسافة الرؤية.'],
    cap:['محدودة بحد FPS','الـ V-Sync أو محدد الفريمات ماسكها هنا. الجهاز عنده مجال زيادة.']},
   gMode:'وضع القيمنق',gOn:'يشتغل لحاله لما تفتح لعبة',gOnD:'كل شي يرجع مثل ما كان لما تقفلها.',
-  gOv:'إظهار الشاشة العائمة في الألعاب',gOvD:'الضغطات دايمًا تعدّي للعبة. ما تظهر في الـ Fullscreen الحصري؛ استخدم Borderless.',
+  gOv:'إظهار الشاشة العائمة في الألعاب',gOvD:'Ctrl+Shift+O يطفيها، وتبقى طافية لين تشغلها أنت. الضغطات دايمًا تعدّي للعبة. ما تظهر في الـ Fullscreen الحصري؛ استخدم Borderless.',
   gPow:'خطة الطاقة',gPowD:'يحوّل المتوازن أو التوفير إلى الأداء العالي. لو خطتك أسرع، يخليها مثل ما هي.',
   gFans:'وضع المراوح وقت اللعب',gFansD:'يرجع وضعك العادي بعدها.',keep:'لا تغيّر شي',
   gClose:'اقفل هالبرامج وقت اللعب',gCloseD:'البرامج اللي تختارها تنقفل مع بداية اللعبة وترجع تفتح بعدها. لو برنامج سألك عن شغل ما انحفظ، يخليه مفتوح.',gLoad:'أشوف البرامج الشغالة…',
@@ -275,7 +275,7 @@ function sw(id,on){$(id).classList.toggle('on',!!on)}
 function ov(v){send({cmd:'overlay',v})}
 function renderSettings(){
   if(!cfg)return;const o=cfg.overlay;
-  sw('swStartup',cfg.startup);sw('swOv',o.enabled);sw('swLock',o.lock);
+  sw('swStartup',cfg.startup);sw('swOv',o.enabled&&!o.off);sw('swLock',o.lock);
   $('ovPos').innerHTML=Object.entries(t('pos')).filter(([k])=>k!=='custom'||o.pos==='custom').map(([k,v])=>`<option value="${k}" ${o.pos===k?'selected':''}>${v}</option>`).join('');
   $('ovLayout').innerHTML=Object.entries(t('layout')).map(([k,v])=>`<option value="${k}" ${o.layout===k?'selected':''}>${v}</option>`).join('');
   $('ovOp').value=o.opacity;$('ovOpV').textContent=o.opacity+'%';$('ovSc').value=o.scale;$('ovScV').textContent=o.scale+'%';
@@ -286,7 +286,7 @@ function renderSettings(){
     cfg.overlay.items=cur;renderSettings();ov({items:cur})});
   $('ver').textContent='v'+cfg.version}
 $('swStartup').onclick=()=>{cfg.startup=!cfg.startup;sw('swStartup',cfg.startup);send({cmd:'startup',v:cfg.startup})};
-$('swOv').onclick=()=>{cfg.overlay.enabled=!cfg.overlay.enabled;sw('swOv',cfg.overlay.enabled);ov({enabled:cfg.overlay.enabled})};
+$('swOv').onclick=()=>{cfg.overlay.enabled=!(cfg.overlay.enabled&&!cfg.overlay.off);cfg.overlay.off=!cfg.overlay.enabled;sw('swOv',cfg.overlay.enabled);ov({enabled:cfg.overlay.enabled})};
 $('swLock').onclick=()=>{cfg.overlay.lock=!cfg.overlay.lock;sw('swLock',cfg.overlay.lock);ov({lock:cfg.overlay.lock})};
 $('ovPos').onchange=e=>ov({pos:e.target.value});
 $('ovLayout').onchange=e=>ov({layout:e.target.value});

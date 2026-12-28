@@ -84,6 +84,14 @@ static class Tests
         T("water cooling on a case header: faster as the CPU heats up", role("sys", "aio", "balanced", 80).last == 85 && role("sys", "aio", "balanced", 95).last == 100);
         T("a recognised pump can not be turned into a case fan", role("pump", "sys", "silent", 35).last == 70 && role("sys", "nonsense", "silent", 35).last == 20);
 
+        // ---- the overlay stays off once it is turned off
+        var o1 = new Dictionary<string, object> { { "enabled", false }, { "off", false } };
+        bool before = OverlayData.Decide(o1, true, true); OverlayData.Toggle(o1);
+        T("overlay: off in a game stays off, also in the next one", before && !OverlayData.Decide(o1, true, true) && !OverlayData.Decide(o1, false, true) && !OverlayData.Decide(o1, true, true));
+        OverlayData.Toggle(o1); T("overlay: on again in the game, and still not on the desktop", OverlayData.Decide(o1, true, true) && !OverlayData.Decide(o1, false, true));
+        OverlayData.Toggle(o1); T("overlay: on from the desktop", OverlayData.Decide(o1, false, true)); OverlayData.Toggle(o1);
+        T("overlay: off on the desktop is off in games", !OverlayData.Decide(o1, false, true) && !OverlayData.Decide(o1, true, true));
+
         // ---- updates
         string sha, other = new string('a', 64);
         using (var h = SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
