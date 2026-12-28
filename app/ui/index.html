@@ -156,8 +156,8 @@ input[type=time]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);paddi
 .col i{display:block;width:min(26px,80%);background:var(--msi);border-radius:4px 4px 0 0}.col:hover i{background:#e8304c}
 .col .lab{border-top:1px solid var(--line-2);width:100%;text-align:center;padding-top:3px;color:var(--muted)}
 .stack{display:flex;gap:2px;height:14px;margin:8px 0}
-.gsz{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 84px;gap:14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
-.gsz .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsz small{display:block}.gsz>b{font-weight:500;text-align:end}
+.gsz{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 84px 128px;gap:14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.gsz .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsz small{display:block}.gsz>b{font-weight:500;text-align:end}.gsz .btn{padding:3px 12px;font-size:12px;justify-self:end}
 #sRows tr{cursor:pointer}#sRows tr:hover,#sRows tr:focus-visible{background:var(--glass-2);outline:none}
 #sTable th{cursor:default}
 .dustU{background:var(--glass);border:1px solid var(--line);padding:10px 12px;display:grid;gap:6px;align-content:start}
@@ -294,6 +294,7 @@ td.act .btn{padding:3px 12px;font-size:12px}td.act .btn.sure{background:var(--ms
     <section id="p-storage" class="hidden">
       <div id="drives"></div>
       <div class="card" style="margin-top:12px"><h2><span data-t="gamesT"></span><small data-t="gamesD"></small></h2><div id="gamesList"></div></div>
+      <div class="card" style="margin-top:12px"><div class="opt" style="border-top:0"><p><span data-t="unT"></span><small data-t="unD"></small></p><button class="btn ghost" id="btnApps" data-t="unB"></button></div></div>
       <div class="card" style="margin-top:12px"><div class="opt" style="border-top:0"><p><span data-t="cleanT"></span><small data-t="cleanD"></small></p><button class="btn ghost" id="btnClean" data-t="cleanB"></button></div></div>
     </section>
 

@@ -285,6 +285,11 @@ static class App
             case "games":
                 reply(new Dictionary<string, object> { { "type", "games" }, { "games", GameSizes.Read() } });
                 return;
+            case "uninstall":
+                var un = m["v"] as Dictionary<string, object>;
+                string link = GameSizes.UninstallLink(Js.Str(un, "store"), Js.Str(un, "id"));
+                if (link != null) { Log.Write("uninstall asked: " + link); Safe.ShellOpen(link); }
+                return;
             case "cleanup":
                 NvidiaDriver.OpenCleanup();
                 return;

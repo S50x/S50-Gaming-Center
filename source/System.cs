@@ -155,9 +155,17 @@ static class GameSizes
         return list.Where(g => (double)g["gb"] >= 0.1).OrderByDescending(g => (double)g["gb"]).Take(60).Select(g => (object)g).ToList();
     }
 
-    static void Add(List<Dictionary<string, object>> l, string name, double bytes, string folder, string store, long played)
+    static void Add(List<Dictionary<string, object>> l, string name, double bytes, string folder, string store, long played, string id)
     {
-        l.Add(new Dictionary<string, object> { { "name", name }, { "gb", Math.Round(bytes / 1073741824.0, 1) }, { "drive", folder.Length > 1 ? folder.Substring(0, 2).ToUpperInvariant() : "" }, { "store", store }, { "played", played } });
+        l.Add(new Dictionary<string, object> { { "name", name }, { "gb", Math.Round(bytes / 1073741824.0, 1) }, { "drive", folder.Length > 1 ? folder.Substring(0, 2).ToUpperInvariant() : "" }, { "store", store }, { "played", played }, { "id", id } });
+    }
+
+    // S50 deletes nothing itself: Steam asks and removes its game (the same link Steam gives Windows for it), Epic has no
+    // such link, so its library opens, and everything else is on the Windows apps page. null: not a valid request.
+    public static string UninstallLink(string store, string id)
+    {
+        if (store == "Steam") return id != null && Regex.IsMatch(id, @"\A[0-9]{1,10}\z") ? "steam://uninstall/" + id : null;
+        return store == "Epic" ? "com.epicgames.launcher://store/library" : store == "Windows" ? "ms-settings:appsfeatures" : null;
     }
 
     static string Vdf(string text, string key)
@@ -185,7 +193,7 @@ static class GameSizes
                 double size; long played;
                 double.TryParse(Vdf(t, "SizeOnDisk"), out size); long.TryParse(Vdf(t, "LastPlayed"), out played);
                 if (name == "" || name.StartsWith("Steamworks Common")) continue;
-                Add(l, name, size, r, "Steam", played);
+                Add(l, name, size, r, "Steam", played, Path.GetFileNameWithoutExtension(f).Substring("appmanifest_".Length));
             }
         }
     }
@@ -199,7 +207,7 @@ static class GameSizes
             var d = Js.Load(f);
             string name = Js.Str(d, "DisplayName"), loc = Js.Str(d, "InstallLocation");
             if (name == null || loc == null || !Directory.Exists(loc)) continue;
-            Add(l, name, Js.Num(d, "InstallSize") ?? 0, loc, "Epic", 0);
+            Add(l, name, Js.Num(d, "InstallSize") ?? 0, loc, "Epic", 0, "");
         }
     }
 }

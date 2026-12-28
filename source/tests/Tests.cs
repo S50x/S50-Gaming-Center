@@ -103,6 +103,10 @@ static class Tests
         Func<string, string> when = w => GameSettings.From(new Dictionary<string, object> { { "when", w } }).When;
         T("bottleneck: a damaged setting means always", when("cpu") == "cpu" && when("x") == "always" && due("always", null, 60));
 
+        // ---- uninstall only opens the store or Windows
+        T("uninstall: the right page for each store", GameSizes.UninstallLink("Steam", "730") == "steam://uninstall/730" && GameSizes.UninstallLink("Epic", "").StartsWith("com.epicgames.launcher:") && GameSizes.UninstallLink("Windows", null) == "ms-settings:appsfeatures");
+        T("uninstall: nothing else gets through", new[] { "", null, "730/../x", "730\n", "calc.exe", "12345678901" }.All(x => GameSizes.UninstallLink("Steam", x) == null) && GameSizes.UninstallLink("x", "730") == null && GameSizes.UninstallLink(null, null) == null);
+
         // ---- the End button
         T("end: normal programs and launchers", Gaming.MayEnd(@"D:\Steam\steam.exe") && Gaming.MayEnd(@"C:\Program Files\WindowsApps\Spotify\Spotify.exe"));
         T("end: never Windows, security, anti-cheat, WebView2 or S50", !new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), @"D:\bdagent.exe", @"D:\MsMpEng.exe",
