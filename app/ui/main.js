@@ -61,7 +61,7 @@ const GT={
   gpPlan:'خطة الأداء العالي',gpFans:'المراوح',gpClosed:'انقفل',gFanNote:'وضع القيمنق مشغّل'}};
 const T={
  en:{tagline:'Gaming center',sensors:'Sensor source',dash:'Dashboard',gaming:'Gaming',fans:'Fans',rgb:'Lighting',power:'Power',storage:'Storage',sessions:'Sessions',settings:'Settings',
-  cpu:'CPU',gpu:'GPU',ram:'RAM',network:'Network',ping:'Ping',temp:'Temperature',clock:'Clock',power_:'Power',fan:'Fan',load:'Load',topProcs:'Top processes',ramCol:'RAM',
+  cpu:'CPU',gpu:'GPU',ram:'RAM',network:'Network',ping:'Ping',temp:'Temperature',clock:'Clock',power_:'Power',fan:'Fan',load:'Load',topProcs:'Top processes',end:'End',endQ:'Sure?',endD:'Ends the program. Unsaved work in it is lost.',ended:'Ended',endNo:'Could not end',endAdm:'. Turn on administrator mode and try again.',more:'Show more',less:'Show less',ramCol:'RAM',
   needHwTitle:'CPU temperature and board fans need a sensor source',needHw:{admin:'They can only be read in administrator mode.',pawnio:'They need PawnIO, a small free driver. Install it, then close S50 from its icon next to the clock and open it again.',restart:'PawnIO is installed. Close S50 from its icon next to the clock and open it again.'},getPawn:'Get PawnIO',
   general:'General',language:'Language',languageD:'Interface language and direction',startup:'Start with Windows',startupD:'Starts in the tray when you sign in',
   overlay:'Floating overlay',ovShow:'Show overlay',ovPos:'Position',ovLayout:'Layout',ovOpacity:'Background opacity',ovScale:'Size',ovLock:'Lock in place',ovLockD:'Clicks pass through to the game',ovItems:'Shown values',
@@ -70,7 +70,7 @@ const T={
   items:{'game.fps':'FPS','game.low':'1 % low','game.ms':'Frame time','game.limit':'Limited by','cpu.temp':'CPU temp','cpu.load':'CPU load','cpu.clock':'CPU clock','cpu.power':'CPU power','gpu.temp':'GPU temp','gpu.load':'GPU load','gpu.clock':'GPU clock','gpu.power':'GPU power','gpu.vram':'VRAM','ram.used':'RAM used','ram.load':'RAM load','net.ping':'Ping','sys.time':'Time'},
   none:'Not set up yet'},
  ar:{tagline:'مركز القيمنق',sensors:'مصدر الحساسات',dash:'لوحة المعلومات',gaming:'القيمنق',fans:'المراوح',rgb:'الإضاءة',power:'الطاقة',storage:'التخزين',sessions:'الجلسات',settings:'الإعدادات',
-  cpu:'المعالج',gpu:'كرت الشاشة',ram:'الرام',network:'الشبكة',ping:'البنق',temp:'الحرارة',clock:'التردد',power_:'الواط',fan:'المروحة',load:'الضغط',topProcs:'البرامج الأكثر استهلاكًا',ramCol:'الرام',
+  cpu:'المعالج',gpu:'كرت الشاشة',ram:'الرام',network:'الشبكة',ping:'البنق',temp:'الحرارة',clock:'التردد',power_:'الواط',fan:'المروحة',load:'الضغط',topProcs:'البرامج الأكثر استهلاكًا',end:'إنهاء',endQ:'متأكد؟',endD:'يقفل البرنامج، وأي شغل ما انحفظ فيه يضيع.',ended:'تم إنهاء',endNo:'ما قدرت أنهي',endAdm:'. فعّل وضع المدير وجرّب من جديد.',more:'عرض المزيد',less:'عرض أقل',ramCol:'الرام',
   needHwTitle:'حرارة المعالج ومراوح اللوحة تحتاج مصدر حساسات',needHw:{admin:'ما تنقرأ إلا في وضع المدير.',pawnio:'تحتاج PawnIO، تعريف صغير ومجاني. ثبّته، وبعدها اقفل S50 من أيقونته جنب الساعة وافتحه من جديد.',restart:'تعريف PawnIO مثبّت. اقفل S50 من أيقونته جنب الساعة وافتحه من جديد.'},getPawn:'تنزيل PawnIO',
   general:'عام',language:'اللغة',languageD:'لغة الواجهة واتجاهها',startup:'التشغيل مع ويندوز',startupD:'يشتغل جنب الساعة أول ما تسجّل دخول',
   overlay:'الشاشة العائمة',ovShow:'إظهار الشاشة العائمة',ovPos:'المكان',ovLayout:'الترتيب',ovOpacity:'شفافية الخلفية',ovScale:'الحجم',ovLock:'تثبيت المكان',ovLockD:'الضغطات تعدّي للعبة',ovItems:'القيم المعروضة',
@@ -143,11 +143,22 @@ function render(s){
   txt('srcName',s.hwSource||t('none'));
   const need=s.need||'';$('hwNotice').classList.toggle('hidden',!need);
   if(need){txt('needHwText',t('needHw')[need]);txt('needHwBtn',need==='admin'?t('enableAdmin'):t('getPawn'));$('needHwBtn').classList.toggle('hidden',need==='restart');$('needHwBtn').onclick=()=>send({cmd:need==='admin'?'elevate':'pawnio'})}
-  const ps=(s.procs||[]).slice().sort((a,b)=>b[sortKey]-a[sortKey]).slice(0,8);
-  put($('procs'),ps.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.cpu}%</td><td class="n">${p.gpu}%</td><td class="n">${p.ram>=1024?(p.ram/1024).toFixed(1)+' GB':p.ram+' MB'}</td></tr>`).join(''));
+  const ps=(s.procs||[]).slice().sort((a,b)=>b[sortKey]-a[sortKey]).slice(0,allProcs?30:8);
+  txt('procMore',t(allProcs?'less':'more'));
+  if(!sure)put($('procs'),   // the rows stand still while one asks to be sure
+    ps.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.cpu}%</td><td class="n">${p.gpu}%</td><td class="n">${p.ram>=1024?(p.ram/1024).toFixed(1)+' GB':p.ram+' MB'}</td><td class="act">${p.end?`<button class="btn ghost" data-end="${esc(p.name)}" title="${esc(t('endD'))}">${t('end')}</button>`:''}</td></tr>`).join(''));
   document.querySelectorAll('th[data-sort]').forEach(h=>h.classList.toggle('sorted',h.dataset.sort===sortKey));
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// End: the first click asks, the second one within 4 s does it
+let sure='',sureT=0,allProcs=false;
+const unsure=()=>{clearTimeout(sureT);sure='';document.querySelectorAll('.sure').forEach(b=>{b.classList.remove('sure');b.textContent=t('end')})};
+$('procs').onclick=e=>{const b=e.target.closest('[data-end]');if(!b)return;const n=b.dataset.end;
+  if(sure===n){unsure();b.disabled=true;send({cmd:'end',v:n});return}
+  unsure();sure=n;b.classList.add('sure');b.textContent=t('endQ');sureT=setTimeout(unsure,4000)};
+$('procMore').onclick=()=>{unsure();allProcs=!allProcs;state&&render(state)};
+function ended(m){$('procMsg').textContent=(m.ok?t('ended'):t('endNo'))+' '+m.name+(m.ok||(state&&state.fanCtl&&state.fanCtl.admin)?'':t('endAdm'));
+  document.querySelectorAll('#procs [data-end]').forEach(b=>b.disabled=false);setTimeout(()=>$('procMsg').textContent='',6000)}
 document.querySelectorAll('th[data-sort]').forEach(h=>h.onclick=()=>{sortKey=h.dataset.sort;state&&render(state)});
 
 // ---------------------------------------------------------------- fans

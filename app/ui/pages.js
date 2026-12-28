@@ -194,6 +194,7 @@ if(window.chrome&&chrome.webview){chrome.webview.addEventListener('message',e=>o
 function onMessage(m){
   if(m.type==='state'){state=m.data;renderPage(state,true)}
   else if(m.type==='go')go(m.page);
+  else if(m.type==='ended')ended(m);
   else if(m.type==='power'){power=m;liveW=m.live.slice();lastBars='';page==='power'&&state&&renderPower(state)}
   else if(m.type==='games'){games=m.games;gamesKey='';page==='storage'&&state&&renderStorage(state)}
   else if(m.type==='sessions'){sess=m.sessions;page==='sessions'&&renderSessions()}

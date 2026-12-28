@@ -12,7 +12,7 @@ using System.Windows.Forms;
 static class App
 {
     public const string Name = "S50 Gaming Center";
-    public const string Version = "0.0.13";
+    public const string Version = "0.0.14";
     // The program is app\S50.exe. "S50 Gaming Center.exe" above it starts it with a clean environment (launcher.c), so
     // everything that starts S50 again must go through Exe.
     public static readonly string Root = Path.GetDirectoryName(Path.GetDirectoryName(Application.ExecutablePath)) ?? "";
@@ -252,6 +252,15 @@ static class App
             case "apps":
                 reply(new Dictionary<string, object> { { "type", "apps" }, { "apps", Gaming.Closable() } });
                 return;
+            case "end":
+                string prog = m["v"] as string;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    bool ended = false;
+                    try { ended = Gaming.End(prog); } catch (Exception e) { Log.Write("end: " + e.Message); }
+                    TrayHost.OnUi(() => { try { reply(new Dictionary<string, object> { { "type", "ended" }, { "name", prog }, { "ok", ended } }); } catch { } });
+                });
+                return;
             case "sessions":
                 Sessions(reply);
                 return;
@@ -449,7 +458,7 @@ class TrayHost : Form
     void OpenWindow() { MainWindow.ShowOrActivate(null); }
 
     // ---- notifications (called from other threads)
-    static void OnUi(Action a) { try { var t = Current; if (t != null && t.IsHandleCreated) t.BeginInvoke(a); } catch { } }
+    public static void OnUi(Action a) { try { var t = Current; if (t != null && t.IsHandleCreated) t.BeginInvoke(a); } catch { } }
 
     public static void Alert(string key, string value, bool critical)
     {

@@ -1,12 +1,15 @@
 name: release
+run-name: ${{ inputs.notes }}      # empty for a push: GitHub then shows the commit title, "S50 Gaming Center 0.0.14"
 on:
   push:
+    branches: [main]      # releases App.Version by itself when it has no tag yet
     tags: ['v*.*.*']
   workflow_dispatch:      # the "Run workflow" button: releases App.Version from main and makes the tag itself
     inputs:
       notes:
         description: What is new (shown in the app)
         required: true
+concurrency: release
 permissions:
   contents: write
 jobs:
@@ -17,32 +20,50 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, pinned
         with:
           persist-credentials: false
+      - name: Is this version new?
+        id: new
+        shell: pwsh
+        run: |
+          $version = [regex]::Match([IO.File]::ReadAllText("$PWD/source/S50.cs"), 'Version = "(\d+\.\d+\.\d+)"').Groups[1].Value
+          if (-not $version) { throw 'no App.Version in S50.cs' }
+          $there = git ls-remote --tags origin "refs/tags/v$version"
+          if ($LASTEXITCODE) { throw 'could not read the tags' }
+          $go = $env:GITHUB_REF -ne 'refs/heads/main' -or -not $there
+          if (-not $go) { "::notice::v$version is out already, nothing to release" }
+          "go=$("$go".ToLower())" >> $env:GITHUB_OUTPUT
       - name: Build and pack
+        if: steps.new.outputs.go == 'true'
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File source\release.ps1
       - name: Test
+        if: steps.new.outputs.go == 'true'
         shell: pwsh
         run: pwsh -NoProfile -File source\test.ps1 -Launcher
       - name: Test the Setup
+        if: steps.new.outputs.go == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: pwsh -NoProfile -File source\test-setup.ps1
       - name: Publish
+        if: steps.new.outputs.go == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           NOTES: ${{ inputs.notes }}
         run: |
-          $button = -not $env:TAG
-          $version = if ($button) { [regex]::Match([IO.File]::ReadAllText("$PWD/source/S50.cs"), 'Version = "(\d+\.\d+\.\d+)"').Groups[1].Value } else { $env:TAG.TrimStart('v') }
+          $main = -not $env:TAG
+          $version = if ($main) { [regex]::Match([IO.File]::ReadAllText("$PWD/source/S50.cs"), 'Version = "(\d+\.\d+\.\d+)"').Groups[1].Value } else { $env:TAG.TrimStart('v') }
           $tag = "v$version"
           $setup = "release/S50.Gaming.Center.Setup.$version.exe"
           if (-not (Test-Path $setup)) { throw "App.Version in S50.cs does not match the tag $tag" }
-          if ($button) {
+          if ($main) {
             if (git ls-remote --tags origin "refs/tags/$tag") { throw "$tag exists already: raise App.Version first" }
-            $env:NOTES | Set-Content notes.txt
+            # without the button the notes are the commit message, minus its title and trailers
+            $notes = if ($env:NOTES) { $env:NOTES } else { (@(git log -1 --format=%b) -notmatch '^(Co-Authored-By|Claude-Session):' -join "`n").Trim() }
+            if (-not $notes) { $notes = "S50 Gaming Center $version" }
+            $notes | Set-Content notes.txt
             gh release create $tag $setup --title "S50 Gaming Center $version" --notes-file notes.txt --target $env:GITHUB_SHA
           } else {
             git fetch --force origin "refs/tags/$($tag):refs/tags/$($tag)"

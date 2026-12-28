@@ -168,6 +168,9 @@ input[type=number]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);pad
 /* numbers + units always read left-to-right, also inside the Arabic layout */
 .kv b,.dbar>span,.iso,td.n,.fan b,#ramInfo{unicode-bidi:isolate;direction:ltr}
 [dir=rtl] td.n{text-align:left}
+th.act,td.act{width:128px;text-align:end}th.act{cursor:default}
+td.act .btn{padding:3px 12px;font-size:12px}td.act .btn.sure{background:var(--msi);border-color:var(--msi);color:#fff}
+.pfoot{display:flex;align-items:center;gap:12px;padding:8px 10px;border-top:1px solid var(--line)}.pfoot .btn{padding:4px 12px;font-size:12px}
 @media (max-width:1100px){.g3{grid-template-columns:1fr 1fr}.g3 .card:last-child{grid-column:1/-1}}
 </style>
 </head>
@@ -226,8 +229,9 @@ input[type=number]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);pad
       <div class="card" id="fansCard" style="margin-top:12px"><h2 data-t="fans"></h2><div class="fans" id="fans"></div></div>
       <div class="card" style="margin-top:12px;padding:6px 6px 2px">
         <table><thead><tr>
-          <th data-t="topProcs"></th><th class="n" data-sort="cpu">CPU</th><th class="n" data-sort="gpu">GPU</th><th class="n" data-sort="ram" data-t="ramCol"></th>
+          <th data-t="topProcs"></th><th class="n" data-sort="cpu">CPU</th><th class="n" data-sort="gpu">GPU</th><th class="n" data-sort="ram" data-t="ramCol"></th><th class="act"></th>
         </tr></thead><tbody id="procs"></tbody></table>
+        <div class="pfoot"><button class="btn ghost" id="procMore"></button><span id="procMsg" role="status"></span></div>
       </div>
     </section>
 

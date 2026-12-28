@@ -65,10 +65,11 @@ powershell -ExecutionPolicy Bypass -File source\build.ps1; & '.\app\S50.exe'
 - `alerts.json`: the last 50 alerts, also used so the same one doesn't repeat.
 
 ## Publishing an update
-1. Raise `App.Version` in `source\S50.cs` by one (0.0.1, 0.0.2, ...) and commit.
-2. Push a tag `v<version>`. GitHub builds the Setup and publishes the release (`.github\workflows\release.yml`).
-   The tag message becomes the notes shown in the app. GitHub also runs the tests first.
-   Without a PC: Actions > release > Run workflow on `main` does the same and makes the tag.
+1. Raise `App.Version` in `source\S50.cs` by one (0.0.1, 0.0.2, ...) and commit it as `S50 Gaming Center <version>`.
+   The text below that title becomes the notes shown in the app.
+2. Push it to `main`. GitHub builds, runs the tests, makes the tag `v<version>` and publishes the release
+   (`.github\workflows\release.yml`). A push without a new version releases nothing.
+   If that failed: Actions > release > Run workflow on `main`. Pushing the tag yourself works too.
 
 S50 looks at the project in `app\update.json` once a day and tells when a newer version is out. **Update now** downloads the
 new Setup from that project's release, compares its SHA-256 with the one GitHub gives, and runs it. The Setup closes S50,

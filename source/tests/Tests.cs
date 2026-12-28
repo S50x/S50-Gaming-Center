@@ -103,6 +103,21 @@ static class Tests
         Func<string, string> when = w => GameSettings.From(new Dictionary<string, object> { { "when", w } }).When;
         T("bottleneck: a damaged setting means always", when("cpu") == "cpu" && when("x") == "always" && due("always", null, 60));
 
+        // ---- the End button
+        T("end: normal programs and launchers", Gaming.MayEnd(@"D:\Steam\steam.exe") && Gaming.MayEnd(@"C:\Program Files\WindowsApps\Spotify\Spotify.exe"));
+        T("end: never Windows, security, anti-cheat, WebView2 or S50", !new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), @"D:\bdagent.exe", @"D:\MsMpEng.exe",
+            @"D:\EasyAntiCheat.exe", @"D:\vgc.exe", @"D:\msedgewebview2.exe", App.Exe, "", null, "C:\\a|b.exe" }.Any(Gaming.MayEnd));
+        T("end: an unknown name does nothing", !Gaming.End("s50-no-such-program") && !Gaming.End(null));
+        if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+        {
+            string victim = Path.Combine(a[0], "s50victim.exe");
+            File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), victim, true);
+            var vp = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(victim, "-n 30 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true });
+            Thread.Sleep(500);
+            bool lived = !vp.HasExited;
+            T("end: really ends the program", lived && Gaming.End("s50victim") && vp.WaitForExit(3000));
+        }
+
         // ---- updates
         string sha, other = new string('a', 64);
         using (var h = SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(file)).Replace("-", "").ToLowerInvariant();

@@ -398,6 +398,7 @@ class ProcReader
         last = now;
         var cur = new Dictionary<int, TimeSpan>();
         var groups = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);   // cpu, gpu, ram
+        var pid = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in Process.GetProcesses())
         {
             try
@@ -414,7 +415,7 @@ class ProcReader
                 catch { }
                 double g; gpuByPid.TryGetValue(p.Id, out g);
                 double[] a;
-                if (!groups.TryGetValue(p.ProcessName, out a)) groups[p.ProcessName] = a = new double[3];
+                if (!groups.TryGetValue(p.ProcessName, out a)) { groups[p.ProcessName] = a = new double[3]; pid[p.ProcessName] = p.Id; }
                 a[0] += cpuPct; a[1] += g; a[2] += p.WorkingSet64 / 1048576.0;
             }
             catch { }
@@ -423,7 +424,8 @@ class ProcReader
         lastCpu = cur;
         return groups.OrderByDescending(kv => kv.Value[0] * 1000 + kv.Value[1] * 1000 + kv.Value[2] / 100).Take(30)
             .Select(kv => (object)new Dictionary<string, object> {
-                { "name", kv.Key }, { "cpu", Math.Round(kv.Value[0], 1) }, { "gpu", Math.Round(kv.Value[1]) }, { "ram", Math.Round(kv.Value[2]) } })
+                { "name", kv.Key }, { "cpu", Math.Round(kv.Value[0], 1) }, { "gpu", Math.Round(kv.Value[1]) }, { "ram", Math.Round(kv.Value[2]) },
+                { "end", Gaming.MayEnd(GameFinder.PathOf(pid[kv.Key])) } })
             .ToList();
     }
 }

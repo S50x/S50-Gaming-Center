@@ -539,6 +539,37 @@ class Gaming
             && !low.Contains(@"\windowsapps\") && !low.Contains("webview2") && !low.Contains("bitdefender") && !Protect.Any(x => file.Contains(x));
     }
 
+    // The "End" button: the user picks one program and confirms, so launchers and store apps are fine too.
+    // Never Windows, security software, the browser part that draws S50 (other apps share its name) or S50's own files.
+    static readonly string[] NeverEnd = { "bitdefender", "bdagent", "bdservicehost", "securityhealth", "msmpeng", "windows defender", "easyanticheat", "battleye", "beservice", "vgc.exe", "vgtray", "nvcontainer", "msedgewebview2" };
+    public static bool MayEnd(string exe)
+    {
+        if (string.IsNullOrEmpty(exe) || exe.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return false;
+        string low = exe.ToLowerInvariant();
+        return low.EndsWith(".exe") && !App.IsSelf(exe) && !NeverEnd.Any(x => low.Contains(x))
+            && !low.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\")
+            && (App.AppDir == null || !low.StartsWith(App.AppDir.ToLowerInvariant() + "\\"));
+    }
+
+    // Ends every process with this name that the user may end. true: none of them is left.
+    public static bool End(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        bool any = false, ok = true;
+        foreach (var p in Process.GetProcessesByName(name))
+            using (p)
+                try
+                {
+                    if (p.SessionId != Session || !MayEnd(GameFinder.PathOf(p.Id))) continue;
+                    any = true;
+                    p.Kill();
+                    if (!p.WaitForExit(1000)) ok = false;
+                }
+                catch { try { if (!p.HasExited) ok = false; } catch { ok = false; } }
+        Log.Write("end " + name + ": " + (any && ok ? "done" : any ? "not all of it" : "nothing to end"));
+        return any && ok;
+    }
+
     static List<Process> Running(string exe)
     {
         string n = Path.GetFileNameWithoutExtension(exe);
