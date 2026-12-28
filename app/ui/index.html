@@ -165,6 +165,7 @@ input[type=search]{background:rgba(0,0,0,.35);border:1px solid var(--line-2);pad
 .game .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .game .art em{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);font-style:normal;font-size:15px}
 .game:hover .art em,.game:focus-visible .art em,.game.busy .art em{display:grid}
+.game.off .art>span,.game.off p{opacity:.5}.game.off .art{filter:saturate(.35)}
 .game p{margin:0;padding:8px 10px}.game p span,.game p small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.game p small{color:var(--muted);min-height:1.4em}
 .gsz{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 84px 128px;gap:14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
 .gsz .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsz small{display:block}.gsz>b{font-weight:500;text-align:end}.gsz .btn{padding:3px 12px;font-size:12px;justify-self:end}

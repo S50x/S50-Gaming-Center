@@ -203,17 +203,65 @@ static class GameSizes
         }
     }
 
+    static string EpicData { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic"); } }
+
     public static void Epic(List<Dictionary<string, object>> l)
     {
-        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"Epic\EpicGamesLauncher\Data\Manifests");
-        if (!Directory.Exists(dir)) return;
-        foreach (var f in Directory.GetFiles(dir, "*.item"))
+        string dir = Path.Combine(EpicData, @"EpicGamesLauncher\Data\Manifests");
+        var items = new List<Dictionary<string, object>>();
+        if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir, "*.item")) items.Add(Js.Load(f));
+        // Epic's second list of what is installed: it also has games whose manifest is missing
+        var more = Js.List(Js.Load(Path.Combine(EpicData, @"UnrealEngineLauncher\LauncherInstalled.dat")), "InstallationList");
+        EpicInstalled(l, items, more, Directory.Exists);
+    }
+
+    public static void EpicInstalled(List<Dictionary<string, object>> l, List<Dictionary<string, object>> items, List<Dictionary<string, object>> more, Func<string, bool> exists)
+    {
+        var apps = new HashSet<string>(items.Select(d => Js.Str(d, "AppName") ?? ""), StringComparer.OrdinalIgnoreCase);
+        var dirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in items)
         {
-            var d = Js.Load(f);
-            string name = Js.Str(d, "DisplayName"), loc = Js.Str(d, "InstallLocation");
-            if (name == null || loc == null || !Directory.Exists(loc)) continue;
-            Add(l, name, Js.Num(d, "InstallSize") ?? 0, loc, "Epic", 0, "", loc, Library.EpicLink(d));
+            string loc = Js.Str(d, "InstallLocation"), app = Js.Str(d, "AppName"), main = Js.Str(d, "MainGameAppName");
+            if (string.IsNullOrEmpty(loc) || !exists(loc)) continue;
+            string name = Js.Str(d, "DisplayName");
+            if (string.IsNullOrEmpty(name)) name = Leaf(loc);
+            bool addon = !string.IsNullOrEmpty(main) && main != app && apps.Contains(main);      // its game is in the list itself
+            dirs.Add(Plain(loc));
+            Add(l, name, Js.Num(d, "InstallSize") ?? 0, loc, "Epic", 0, app ?? "", loc, addon ? null : Library.EpicLink(Js.Str(d, "CatalogNamespace"), Js.Str(d, "CatalogItemId"), app, "launch"));
         }
+        foreach (var d in more)
+        {
+            string loc = Js.Str(d, "InstallLocation"), app = Js.Str(d, "AppName");
+            if (string.IsNullOrEmpty(loc) || string.IsNullOrEmpty(app) || app.StartsWith("UE_") || apps.Contains(app) || !exists(loc) || !dirs.Add(Plain(loc))) continue;
+            Add(l, Leaf(loc), 0, loc, "Epic", 0, app, loc, Library.EpicLink(Js.Str(d, "NamespaceId"), Js.Str(d, "ItemId"), app, "launch"));
+        }
+    }
+
+    static string Plain(string p) { return p.Replace('/', '\\').TrimEnd('\\'); }
+    static string Leaf(string p) { p = Plain(p); return p.Substring(p.LastIndexOf('\\') + 1); }
+
+    // Games of the account that are not installed, from the list the Epic launcher keeps on this PC (JSON as base64).
+    public static List<Dictionary<string, object>> EpicOwned()
+    {
+        var f = new FileInfo(Path.Combine(EpicData, @"EpicGamesLauncher\Data\Catalog\catcache.bin"));
+        if (!f.Exists || f.Length > 60000000) return new List<Dictionary<string, object>>();
+        return EpicCatalog(File.ReadAllText(f.FullName));
+    }
+
+    public static List<Dictionary<string, object>> EpicCatalog(string base64)
+    {
+        var l = new List<Dictionary<string, object>>();
+        var json = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = 60000000 };
+        var all = json.DeserializeObject(Encoding.UTF8.GetString(Convert.FromBase64String(base64.Trim()))) as object[];
+        foreach (var d in (all ?? new object[0]).OfType<Dictionary<string, object>>())
+        {
+            string name = Js.Str(d, "title");
+            if (string.IsNullOrEmpty(name) || Js.Str(Js.Obj(d, "mainGameItem"), "id") != null || !Js.List(d, "categories").Any(c => Js.Str(c, "path") == "games")) continue;
+            string app = Js.List(d, "releaseInfo").Select(r => Js.Str(r, "appId")).FirstOrDefault(a => !string.IsNullOrEmpty(a));
+            if (app == null) continue;
+            Add(l, name, 0, "", "Epic", 0, app, "", Library.EpicLink(Js.Str(d, "namespace"), Js.Str(d, "id"), app, "install"));
+        }
+        return l;
     }
 }
 
@@ -225,13 +273,13 @@ static class Library
 
     public static string SteamLink(string id) { return Regex.IsMatch(id ?? "", @"\A[0-9]{1,10}\z") ? "steam://rungameid/" + id : null; }
 
-    // null for add-ons and for a manifest that does not look right
-    public static string EpicLink(Dictionary<string, object> d)
+    // Every part is escaped, so nothing in Epic's files can change what the link does. null: no name to start.
+    public static string EpicLink(string ns, string item, string app, string action)
     {
-        string ns = Js.Str(d, "CatalogNamespace"), item = Js.Str(d, "CatalogItemId"), app = Js.Str(d, "AppName"), main = Js.Str(d, "MainGameAppName");
-        if (!string.IsNullOrEmpty(main) && main != app) return null;
-        if (new[] { ns, item, app }.Any(x => !Regex.IsMatch(x ?? "", @"\A[A-Za-z0-9_-]{1,100}\z"))) return null;
-        return "com.epicgames.launcher://apps/" + ns + "%3A" + item + "%3A" + app + "?action=launch&silent=true";
+        if (string.IsNullOrEmpty(app) || (app + ns + item).Length > 300) return null;
+        string id = string.IsNullOrEmpty(ns) || string.IsNullOrEmpty(item) ? Uri.EscapeDataString(app)      // the older, shorter link
+            : Uri.EscapeDataString(ns) + "%3A" + Uri.EscapeDataString(item) + "%3A" + Uri.EscapeDataString(app);
+        return "com.epicgames.launcher://apps/" + id + "?action=" + action + (action == "launch" ? "&silent=true" : "");
     }
 
     // Some games only start through a small program next to them.
@@ -252,33 +300,42 @@ static class Library
         try { GameSizes.Epic(found); } catch (Exception e) { Log.Write("library, epic: " + e.Message); }
         var exes = new List<string>();
         try { exes = GameFinder.Installed(GameSettings.Current); } catch (Exception e) { Log.Write("library, windows: " + e.Message); }
-        return Build(found, exes, GameFinder.NiceName, File.Exists);
+        var owned = new List<Dictionary<string, object>>();
+        try { owned = GameSizes.EpicOwned(); } catch (Exception e) { Log.Write("library, epic catalog: " + e.Message); }
+        Log.Write("library: " + found.Count(g => (string)g["store"] == "Steam") + " steam, " + found.Count(g => (string)g["store"] == "Epic") + " epic, " + owned.Count + " in the epic account, " + exes.Count + " known to windows");
+        return Build(found, exes, owned, GameFinder.NiceName, File.Exists);
     }
 
-    public static List<object> Build(List<Dictionary<string, object>> found, List<string> exes, Func<string, string> nice, Func<string, bool> exists)
+    public static List<object> Build(List<Dictionary<string, object>> found, List<string> exes, List<Dictionary<string, object>> owned, Func<string, string> nice, Func<string, bool> exists)
     {
         var map = new Dictionary<string, string>(); var list = new List<Dictionary<string, object>>();
-        Action<string, string, string, object, string> add = (key, name, store, played, run) =>
+        Action<string, string, string, object, string, bool> add = (key, name, store, played, run, here) =>
         {
             if (map.ContainsKey(key)) return;
             map[key] = run;
-            list.Add(new Dictionary<string, object> { { "key", key }, { "name", name }, { "store", store }, { "played", played } });
+            list.Add(new Dictionary<string, object> { { "key", key }, { "name", name }, { "store", store }, { "played", played }, { "here", here } });
         };
         foreach (var g in found)
         {
             string run = (string)g["run"], name = (string)g["name"], store = (string)g["store"];
             if (run == null || Regex.IsMatch(name, @"\A(Proton |Steam Linux Runtime|Steamworks )")) continue;
-            add(store == "Steam" ? "steam:" + g["id"] : run, name, store, g["played"], run);
+            add(store == "Steam" ? "steam:" + g["id"] : run, name, store, g["played"], run, true);
         }
         foreach (var exe in exes)
         {
             if (found.Any(g => exe.StartsWith(((string)g["dir"]).Replace('/', '\\').TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) continue;   // the store starts it
             string name = nice(exe);
             if (list.Any(g => (string)g["store"] == "" && string.Equals((string)g["name"], name, StringComparison.OrdinalIgnoreCase))) continue;
-            add("exe:" + exe.ToLowerInvariant(), name, "", 0L, Starter(exe, exists));
+            add("exe:" + exe.ToLowerInvariant(), name, "", 0L, Starter(exe, exists), true);
+        }
+        foreach (var g in owned)
+        {
+            string run = (string)g["run"], name = (string)g["name"];
+            if (run == null || found.Any(f => (string)f["store"] == "Epic" && ((string)f["id"] == (string)g["id"] || string.Equals((string)f["name"], name, StringComparison.OrdinalIgnoreCase)))) continue;
+            add(run, name, "Epic", 0L, run, false);
         }
         targets = map;
-        return list.OrderByDescending(g => Convert.ToInt64(g["played"])).ThenBy(g => (string)g["name"], StringComparer.CurrentCultureIgnoreCase).Take(300).Select(g => (object)g).ToList();
+        return list.OrderByDescending(g => (bool)g["here"]).ThenByDescending(g => Convert.ToInt64(g["played"])).ThenBy(g => (string)g["name"], StringComparer.CurrentCultureIgnoreCase).Take(600).Select(g => (object)g).ToList();
     }
 
     public static string Target(string key) { string v; return key != null && targets.TryGetValue(key, out v) ? v : null; }
